@@ -2,7 +2,7 @@
 // find the pinpoint in its text, compare the claim, and check the citation's form.
 import { parseCitation, formatPin } from "./citation.js";
 import { RegisterUnavailable, SITE, localDay } from "./frl.js";
-import { locate, units, wordFor } from "./statute.js";
+import { locate, nameProvisions, units, wordFor } from "./statute.js";
 import { VERDICTS, assess } from "./support.js";
 import { austliiLink, checkForm } from "./aglc.js";
 
@@ -99,6 +99,7 @@ export class Checker {
     if (!act || !act.provisions.length) {
       return this.finish(report, cite, "unverifiable", "text not readable", ["The law is on the Register, but this page could not split its text into sections."], ["Open the Register and read the provision there."]);
     }
+    nameProvisions(act, title.name);
     if (act.listed && act.provisions.length < act.listed) {
       report.notices.push({ kind: "incomplete", text: `This page read ${act.provisions.length} of the ${act.listed} sections in the Act's own contents. A “not found” here may be this page's mistake.`, review: true });
     }

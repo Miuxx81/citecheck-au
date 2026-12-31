@@ -68,12 +68,14 @@ export class Register {
       const exact = await this.get(query("titles", { filter: `name eq ${quote(name)}`, select, top: 5 }));
       const best = pick(exact?.value);
       if (best) return { title: best, renamedFrom: null };
+      // Both are slow on the Register, so ask for them together.
+      const similar = this.similar(name);
       const old = await this.get(query("versions", { filter: `name eq ${quote(name)}`, orderby: "start desc", select: "titleId,name,start,end", top: 1 }));
       if (old?.value?.length) {
         const title = await this.get(`${API}/titles('${old.value[0].titleId}')`);
         if (title) return { title, renamedFrom: { name: old.value[0].name, until: day(old.value[0].end) } };
       }
-      return { title: null, similar: await this.similar(name) };
+      return { title: null, similar: await similar };
     });
   }
 

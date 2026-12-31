@@ -299,8 +299,14 @@ function listSubs(provision, subs) {
   return [...new Set(provision.lines.filter((line) => line.path.length > depth && startsWith(line.path, subs.slice(0, depth))).map((line) => line.path[depth]))].slice(0, 30);
 }
 
+/** What a law calls its numbered provisions: "Rule" or "Regulation" when it is not an Act. */
+export function nameProvisions(act, title) {
+  const term = /\bAct\b/.test(title) ? null : /\bRules?\b/.test(title) ? "Rule" : /\bRegulations?\b/.test(title) ? "Regulation" : null;
+  if (term) for (const provision of act.provisions) if (!provision.schedule) provision.term = term;
+}
+
 /** The Australian Consumer Law is a schedule, but it calls its provisions sections. */
-export const wordFor = (p) => (p.schedule && !/consumer law/i.test(p.scheduleTitle || "") ? "Clause" : "Section");
+export const wordFor = (p) => p.term || (p.schedule && !/consumer law/i.test(p.scheduleTitle || "") ? "Clause" : "Section");
 
 /** Where a provision sits, from the widest container to the section. */
 export function trail(p) {

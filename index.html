@@ -108,11 +108,13 @@
       <h2 id="method-title">How it decides</h2>
       <p>The check compares words. It does not reason about law, so it says less than it might and hands the rest to you.</p>
       <dl class="verdicts">
-        <div data-verdict="direct"><dt>Directly supported</dt><dd>Your quotation is in the provision exactly and your words around it agree, or one subsection holds nearly all your words with the same force, figures and person, and no condition you left out.</dd></div>
-        <div data-verdict="inferred"><dt>Inferred</dt><dd>The provision is on your topic, but you go further than its words, leave out a condition, or say “may” where it says “must”.</dd></div>
+        <div data-verdict="direct"><dt>Directly supported</dt><dd>Your claim follows the provision's own words, in the same order. It adds nothing, and leaves out no condition, exception, figure or “not”.</dd></div>
+        <div data-verdict="inferred"><dt>Inferred</dt><dd>Not confirmed. The provision is on your topic, but your words differ from it. The result lists each difference. Some are harmless and some reverse the law, so read them.</dd></div>
         <div data-verdict="no_basis"><dt>No basis found</dt><dd>The law or the pinpoint does not exist, a quotation or figure is not there, or the provision is about something else.</dd></div>
         <div data-verdict="unverifiable"><dt>Cannot verify</dt><dd>The source is a case, a state or territory law, or something this page could not open. That is not a finding against you.</dd></div>
       </dl>
+      <h3>How well it does</h3>
+      <p>The mistake that matters is calling a wrong claim “directly supported”. We tested 192 claims about 36 laws, 123 of them labelled wrong or overstated. An AI assistant wrote the claims and labels, and no lawyer has reviewed them. The last 60 claims were written after the rules and run once: one of their 44 wrong claims got through. We fixed that, and now none of the 123 do. The price is caution: about two in three correct claims come out as “inferred”, because they are worded differently from the Act.</p>
       <h3>What it does not do</h3>
       <ul>
         <li>It does not read cases. It checks how a case is cited and gives you a link to look it up on AustLII, which it does not open.</li>

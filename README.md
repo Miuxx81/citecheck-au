@@ -13,14 +13,34 @@ key. Three optional AI agents give a second reading on the visitor's own key. It
 
 | Verdict | Given when |
 | --- | --- |
-| Directly supported | A quotation is in the provision exactly and the words around it agree, or one subsection holds nearly all the claim's words with the same force, figures and person, and no condition is left out |
-| Inferred | The provision is on the topic, but the claim goes further, leaves out a condition, or says "may" for "must" |
-| No basis found | The law or pinpoint does not exist, a quotation or figure is missing, or the provision is about something else |
+| Directly supported | The claim follows the provision's own words in the same order, adds nothing, and leaves out no condition, exception, figure or "not" |
+| Inferred | Not confirmed. The provision is on the topic, but the claim's words differ from it. The result lists each difference |
+| No basis found | The law or pinpoint does not exist, a quotation or figure is missing, "must" stands where the law says "may", or the provision is about something else |
 | Cannot verify | A case, a state or territory law, a Bill, or a source that did not open. This is not a finding against the claim |
 
-The check compares wording. It does not reason about law. Everything except an exact quotation
-is marked for a person to review. The rules are in `js/support.js`, and
-`tests/verdicts.test.mjs` shows them at work.
+The check compares wording. It does not reason about law. The rules are in `js/follow.js` and
+`js/support.js`, and `tests/verdicts.test.mjs` shows them at work.
+
+## How well it does
+
+The mistake that matters is calling a wrong claim "directly supported". `npm run evaluate`
+measures it on the live Register with 192 labelled claims about 36 laws, 123 of them wrong or
+overstated. An AI assistant wrote the claims and labels from the Acts' text, and no lawyer has
+reviewed them.
+
+| Set | Written | Wrong claims called "directly supported" on the first run | Now |
+| --- | --- | --- | --- |
+| First, 84 claims | Before the present rules, which were built on it | 12 of 48 | 0 |
+| Second, 48 claims | After those rules, on different provisions | 4 of 31 | 0 |
+| Third, 60 claims | After the fixes from the second, on 14 other laws | 1 of 44 | 0 |
+
+The third set's first run is the fairest guide to new claims. The fixes after it have been
+tested only on claims already seen, and on real sentences that the test breaks on purpose:
+it drops a "not", a condition or an exception, or swaps words. None of about 47,000 broken
+sentences from the live Register gets through.
+
+The price is caution. Of 63 correct claims, 21 come out as "directly supported" and 42 as
+"inferred", because they are worded differently from the Act.
 
 ## Run it
 
@@ -29,7 +49,8 @@ Needs Node.js 22 or newer. There is nothing to install.
 ```shell
 npm start        # http://localhost:8080
 npm test         # no network needed
-npm run live     # seven checks against the live Register
+npm run live     # nine checks against the live Register
+npm run evaluate # every labelled claim, on the live Register
 ```
 
 ## Files
@@ -39,11 +60,13 @@ npm run live     # seven checks against the live Register
 | `index.html`, `styles.css`, `js/app.js` | The page |
 | `js/citation.js`, `js/aglc.js` | Reading citations, AGLC4 form |
 | `js/frl.js`, `js/epub.js`, `js/statute.js` | The Register's API, its EPUB files, and sections with positions |
-| `js/support.js`, `js/checker.js` | The verdict, and one check from start to finish |
+| `js/follow.js`, `js/support.js`, `js/checker.js` | Whether a claim follows the text, the verdict, and one check from start to finish |
 | `js/desk.js` | Findings, model readings and people's decisions, kept apart |
 | `js/agent-tools.js`, `site-actions.js`, `bridge/` | What agents may do, here and from other sites |
 | `citecheck_au.hocon`, `agent-manifest.json` | The agent network. `citecheck_au.network.json`, `agent-mcp.json`, `.well-known/` and two files in `bridge/` are generated from them |
 | `runtime/` | The contest's browser runtime, unchanged |
+| `tests/evaluation/` | The labelled claims, and the test that breaks real sentences |
+| `scripts/browser_live.mjs`, `scripts/model_live.mjs` | The page in Chrome on live data, and its agents on a real model |
 | `scripts/stop_tests.sh`, `.claude/settings.json` | Runs the tests before Claude Code stops, and sends it back when they fail |
 
 To rebuild the network after editing the `.hocon`, clone `agentic-web` beside this folder:

@@ -8,7 +8,7 @@ import { follow } from "./follow.js";
 
 export const VERDICTS = {
   direct: { code: "direct", label: "Directly supported", meaning: "The provision's own words say this." },
-  inferred: { code: "inferred", label: "Inferred", meaning: "The provision is on the topic, but the claim goes further than its words or leaves something out." },
+  inferred: { code: "inferred", label: "Inferred", meaning: "Not confirmed. The provision is on this topic, but the claim differs from its words in ways that can change the meaning. See the reasons." },
   no_basis: { code: "no_basis", label: "No basis found", meaning: "The cited provision does not exist, or its words do not say this." },
   unverifiable: { code: "unverifiable", label: "Cannot verify", meaning: "This page cannot read the source, so it gives no verdict on it." },
 };
