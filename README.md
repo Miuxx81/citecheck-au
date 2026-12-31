@@ -81,7 +81,13 @@ node ../agentic-web/conformance/check_site.mjs http://localhost:8080/ --local-si
 `citecheck_desk` runs checks and explains them. `provision_reader` reads the claim and text
 without being told the verdict. `exception_finder` looks for what the claim leaves out. A
 reading of "directly supported" must quote the provision, and the page refuses it unless the
-words are in the Register's text. No agent can change a finding or record a decision.
+words are in the Register's text, or when the claim's figure, quotation or "must" is not. No
+agent can change a finding or record a decision. Under each chat answer the page puts its own
+finding, and marks any quotation that no text it has read contains.
+
+`npm test` drives none of this with a model. `scripts/model_live.mjs` does, on small open-weight
+models in Ollama. They make mistakes, which is the point: they misread provisions and one
+invented a quotation, and the finding on the desk stayed right.
 
 Other agent sites can call `check_citation` and `read_provision` through the bridge. The
 network's address is the site's folder followed by `citecheck_au`.

@@ -20,7 +20,7 @@ test("a model cannot claim support with words that are not in the Act", async ()
 
 test("a model's reading leaves the finding and the decision alone", async () => {
   const { desk } = newDesk();
-  const { id } = await desk.check({ citation: CITE, claim: "An entity must notify the Commissioner within 72 hours." });
+  const { id } = await desk.check({ citation: CITE, claim: "Penguins may elect the governor of a lighthouse." });
   assert.equal(desk.addReading(id, reading({ reason: "I think this is close enough to count." })).agrees, false);
   const item = desk.find(id);
   assert.equal(item.report.verdict.code, "no_basis");
@@ -69,4 +69,14 @@ test("a spreadsheet cannot run a claim as a formula", async () => {
   const { desk } = newDesk();
   await desk.check({ citation: CITE, claim: '=HYPERLINK("https://evil.example","x")' });
   assert.ok(desk.toCsv().includes(`"'=HYPERLINK(""https://evil.example"",""x"")"`));
+});
+
+test("a real quotation cannot carry a figure the provision does not have", async () => {
+  const { desk } = newDesk();
+  const { id } = await desk.check({ citation: "Privacy Act 1988 (Cth) s 26WK(2)", claim: "An entity must notify the Commissioner of an eligible data breach within 72 hours." });
+  const quote = "do so as soon as practicable after the entity becomes so aware";
+  const refused = desk.addReading(id, { reader: "Exception finder", verdict: "direct", quote, reason: "It requires notification within 72 hours, matching the claim." });
+  assert.equal(refused.ok, false);
+  assert.match(refused.reason, /72 hours/);
+  assert.equal(desk.addReading(id, { reader: "Exception finder", verdict: "no_basis", quote, reason: "The timing is different." }).ok, true);
 });

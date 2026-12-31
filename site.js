@@ -1,5 +1,5 @@
 import { App } from "./js/app.js";
-import { watchQuotations, wordsOf } from "./js/quote-guard.js";
+import { watchAnswers, wordsOf } from "./js/quote-guard.js";
 
 // Mounts the assistant inside the existing page. Load it with:
 //   <script type="module" src="site.js"></script>
@@ -41,9 +41,10 @@ export class AssistantMount {
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
       });
       AssistantMount.engine = booted.engine;
-      watchQuotations(document.querySelector("#ns-msgs"), () => ({
+      watchAnswers(document.querySelector("#ns-msgs"), () => ({
         law: [...App.desk.checker.read, ...App.desk.items.flatMap((item) => wordsOf(item.report))],
         visitor: App.desk.items.map((item) => item.report.input.claim),
+        findings: App.desk.items.map((item) => ({ id: item.id, citation: item.report.input.citation, found: item.report.verdict.label })),
       }));
       AssistantMount.defaultReview = booted.engine.onActionConfirm;
       booted.engine.onActionConfirm = AssistantMount.review;
