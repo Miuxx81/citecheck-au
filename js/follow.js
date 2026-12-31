@@ -212,9 +212,10 @@ function joinOf(pieces, index) {
 
 /** Skipped words that cannot change the meaning: one item of a list, or a bracketed aside. */
 function harmless(run, piece, all, atEnd, quoted) {
+  // A bracket can hold the exception: "(other than a casual employee)".
+  if (run.some(critical)) return false;
   const core = run.filter((token) => !token.aside);
   if (!core.length || core.every((token) => token.key === "and" || token.key === "or")) return true;
-  if (core.some(critical)) return false;
   if (quoted) return true;
   const first = core[0].key;
   const last = core.at(-1).key;
