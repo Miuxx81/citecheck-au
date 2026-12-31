@@ -14,6 +14,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME || "/
 const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 })).newPage();
 const problems = [];
 page.on("pageerror", (error) => problems.push(error.message));
+page.on("console", (message) => ["error", "warning"].includes(message.type()) && problems.push(message.text()));
 const open = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 let calls = 0;
 await page.route("https://api.otari.ai/**", async (route) => {
@@ -30,6 +31,7 @@ await page.route("https://api.otari.ai/**", async (route) => {
     const system = body.messages.filter((m) => m.role === "system").map((m) => m.content).join(" ").slice(0, 60).replace(/\s+/g, " ");
     const tools = [...text.matchAll(/"name":"([\w-]+)"/g)].map((m) => m[1]);
     console.log(`call ${calls}: page asked for ${asked}, ${MODEL} answered ${reply.status}${tools.length ? `, calls ${tools.join(", ")}` : ""} [${system}…]${reply.ok ? "" : ` ${text.slice(0, 300)}`}`);
+    if (process.env.SHOW) console.log(`      sent: ${JSON.stringify({ ...body, messages: body.messages.length, tools: (body.tools || []).map((tool) => tool.function.name) })}\n      got: ${text.slice(0, 900)} … ${text.slice(-500)}`);
     if (reply.status === 429 && attempt < 4) { await new Promise((done) => setTimeout(done, Math.min(60, Number(reply.headers.get("retry-after")) || 20) * 1000)); continue; }
     return route.fulfill({ status: reply.status, headers: { ...open, "content-type": reply.headers.get("content-type") || "application/json" }, body: text });
   }

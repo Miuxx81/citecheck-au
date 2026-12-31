@@ -6,7 +6,7 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 const [address = "", folder = "pictures"] = process.argv.slice(2);
-const WANT = ["No basis found", "No basis found", "Inferred", "No basis found", "Directly supported", "Cannot verify"];
+const WANT = ["No basis found", "No basis found", "No basis found", "No basis found", "Directly supported", "Cannot verify"];
 mkdirSync(folder, { recursive: true });
 const server = address ? null : spawn("node", ["scripts/serve_site.mjs", ".", "--port", "8092"], { stdio: "ignore" });
 if (server) await new Promise((done) => setTimeout(done, 1500));

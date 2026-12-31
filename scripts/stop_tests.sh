@@ -19,6 +19,9 @@ if [ "$count" -gt 5 ]; then
   echo "CiteCheck tests still fail after 5 tries. Stopping anyway: tell the user which tests fail." >&2
   exit 1
 fi
+# Claude Code treats exit 2 as a missing script, and lets go, when stdout is empty and
+# stderr says "No such file". A failing test can say that, so stdout is never empty here.
+echo "CiteCheck tests failed."
 {
   echo "CiteCheck tests failed (try $count of 5). Fix the code, not the test, unless the test is wrong. Then finish."
   printf '%s\n' "$output" | grep -E "^not ok|error:|expected:|actual:|^# (pass|fail)" | head -40

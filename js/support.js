@@ -159,12 +159,16 @@ function rulesOf(lines) {
 }
 
 /** Say what stops a claim from following the text, most telling first. */
+const FORCE_WORD = /^(?:must|shall|may)$/i;
+
 function explain({ extra, order, left }) {
   const reasons = [];
-  const added = [...new Set(extra)].filter((word) => !/^[$\d]/.test(word) && !COUNTED.test(word));
+  // Figures and "must" or "may" have their own checks, which say more.
+  const added = [...new Set(extra)].filter((word) => !/^[$\d]/.test(word) && !COUNTED.test(word) && !FORCE_WORD.test(word));
   if (added.length) reasons.push(`Not in the provision: ${added.slice(0, 6).map((word) => `“${word}”`).join(", ")}.`);
   if (order) reasons.push("The provision has the same words in a different order or in a different rule. Check who does what, and which figure goes with which rule.");
-  if (left.length) reasons.push(`You leave out: ${left.slice(0, 3).map((words) => `“${clip(words)}”`).join(", ")}.`);
+  const gone = left.filter((words) => !FORCE_WORD.test(words));
+  if (gone.length) reasons.push(`You leave out: ${gone.slice(0, 3).map((words) => `“${clip(words)}”`).join(", ")}.`);
   return reasons;
 }
 
