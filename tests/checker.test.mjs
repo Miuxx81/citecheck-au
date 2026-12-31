@@ -10,6 +10,11 @@ test("an Act that is not on the Register", async () => {
   assert.equal(report.text.length, 0);
 });
 
+test("a failed suggestion does not change the finding", async () => {
+  const report = await setUp({ noSuggestions: true }).check("Privacy Protection Act 1997 (Cth) s 12");
+  assert.equal(report.verdict.code, "no_basis");
+});
+
 test("a wrong year suggests the right Act and does not switch to it", async () => {
   const report = await setUp().check("Privacy Act 1998 (Cth) s 6");
   assert.equal(report.verdict.code, "no_basis");

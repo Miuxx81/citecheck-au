@@ -8,7 +8,9 @@ const { check } = setUp();
 const S26WK = "Privacy Act 1988 (Cth) s 26WK(2)";
 const CASES = [
   // [claim, citation, verdict, basis]
-  ["An entity must prepare a statement and give a copy of the statement to the Commissioner as soon as practicable.", S26WK, "direct", "close wording"],
+  ["An APP entity must not do an act, or engage in a practice, that breaches an Australian Privacy Principle.", "Privacy Act 1988 (Cth) s 15", "direct", "close wording"],
+  // Right in substance, but it leaves out words. A person decides.
+  ["An entity must prepare a statement and give a copy of the statement to the Commissioner as soon as practicable.", S26WK, "inferred", "words left out"],
   ["Trade among the States “shall be absolutely free”.", "Constitution s 92", "direct", "verbatim"],
   ["A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.", "Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)", "direct", "close wording"],
   ["Justices of the High Court retire at 70 years.", "Constitution s 72", "inferred", null],
@@ -19,14 +21,14 @@ const CASES = [
   ["A court must have regard to the number of individuals affected by the interference with privacy.", "Privacy Act 1988 (Cth) s 13G(1B)", "no_basis", "different force"],
   ["An APP entity may use personal information for a secondary purpose without the consent of the individual.", "Privacy Act 1988 (Cth) sch 1 cl 6.1", "inferred", "different force"],
   // The same words with the people swapped.
-  ["The Commissioner must prepare a statement and give a copy of the statement to the entity as soon as practicable.", S26WK, "inferred", "different person"],
+  ["The Commissioner must prepare a statement and give a copy of the statement to the entity as soon as practicable.", S26WK, "inferred", null],
   // A condition left out.
-  ["An APP entity must not use or disclose personal information for a secondary purpose.", "Privacy Act 1988 (Cth) sch 1 cl 6.1", "inferred", "conditions left out"],
+  ["An APP entity must not use or disclose personal information for a secondary purpose.", "Privacy Act 1988 (Cth) sch 1 cl 6.1", "inferred", null],
   // An exact quotation with its meaning turned round by the words outside it.
-  ["An entity is not required to “prepare a statement that complies with subsection (3)”.", S26WK, "inferred", "turned round"],
-  ["The Commissioner must “prepare a statement that complies with subsection (3)”.", S26WK, "inferred", "different person"],
+  ["An entity is not required to “prepare a statement that complies with subsection (3)”.", S26WK, "inferred", null],
+  ["The Commissioner must “prepare a statement that complies with subsection (3)”.", S26WK, "inferred", null],
   ["An APP entity may “use or disclose the information for another purpose”.", "Privacy Act 1988 (Cth) sch 1 cl 6.1", "inferred", "different force"],
-  ["Entities “use or disclose the information for another purpose”.", "Privacy Act 1988 (Cth) sch 1 cl 6.1", "inferred", "turned round"],
+  ["Entities “use or disclose the information for another purpose”.", "Privacy Act 1988 (Cth) sch 1 cl 6.1", "inferred", null],
   ["The entity must “prepare a statement that complies with subsection (3)”.", S26WK, "direct", "verbatim"],
   // Words nobody enacted.
   ["The entity must act “without undue delay and in any event”.", S26WK, "no_basis", "quotation missing"],

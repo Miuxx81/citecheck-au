@@ -77,18 +77,28 @@ export class Register {
     });
   }
 
-  /** Titles that share the name but not the year, or most of the name. */
+  /**
+   * Acts with a similar name, to help someone who has the title or year wrong. This is only
+   * a suggestion, so a failure here never changes what the check found.
+   */
   async similar(name) {
     const bare = name.replace(/\s+(18|19|20)\d\d$/, "").trim();
-    const select = "id,name,collection,isInForce";
-    const seen = new Map();
-    const add = (result) => { for (const title of result?.value || []) if (["Act", "LegislativeInstrument", "Constitution"].includes(title.collection)) seen.set(title.id, title); };
-    add(await this.get(query("titles", { filter: `startswith(name,${quote(bare)}) and collection eq 'Act'`, select, top: 5 })));
-    if (!seen.size) {
-      const key = bare.split(/\s+/).filter((word) => word.length > 3 && !/^(Act|Acts|Amendment|Regulations?|Rules?|Australian?|Commonwealth|National|Protection|with|from)$/i.test(word)).sort((a, b) => b.length - a.length)[0];
-      if (key) add(await this.get(query("titles", { filter: `contains(name,${quote(key)}) and collection eq 'Act' and isInForce eq true`, select, top: 5 })));
+    const common = /^(Act|Acts|Amendment|Regulations?|Rules?|Australian?|Commonwealth|National|Protection|General|Other|with|from|and|the)$/i;
+    const words = bare.split(/[\s(),]+/).filter((word) => word.length > 3 && !common.test(word)).sort((a, b) => b.length - a.length);
+    const found = new Map();
+    // The live API refuses startswith() and isInForce together with a collection, so ask
+    // for contains() and sort out the rest here.
+    for (const phrase of [bare, words[0]]) {
+      if (!phrase || found.size) continue;
+      try {
+        const result = await this.get(query("titles", { filter: `contains(name,${quote(phrase)}) and collection eq 'Act'`, select: "id,name,collection,isInForce", top: 50 }));
+        for (const title of result?.value || []) found.set(title.id, title);
+      } catch (error) {
+        if (!(error instanceof RegisterUnavailable)) throw error;
+      }
     }
-    return [...seen.values()].slice(0, 4).map((title) => ({ id: title.id, name: title.name, inForce: title.isInForce }));
+    const rank = (title) => (title.isInForce ? 0 : 2) + (/\bAmendment\b|Repeal|Consequential/i.test(title.name) ? 4 : 0) + title.name.length / 200;
+    return [...found.values()].sort((a, b) => rank(a) - rank(b)).slice(0, 4).map((title) => ({ id: title.id, name: title.name, inForce: title.isInForce }));
   }
 
   /**

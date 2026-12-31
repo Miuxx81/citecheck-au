@@ -76,6 +76,9 @@ export class FakeRegister {
     let match = address.match(/\/titles\('([^']+)'\)$/);
     if (match) return json(TITLES.find((title) => title.id === match[1]));
     if (/\/titles\?/.test(address)) {
+      // The live API answers these with 400 (seen on 1 January 2027).
+      if (/startswith\(.*collection eq|isInForce eq/.test(address)) return new Response("Exception has been thrown by the target of an invocation.", { status: 400 });
+      if (this.changes.noSuggestions && /contains\(/.test(address)) return new Response("oops", { status: 400 });
       match = address.match(/name eq '((?:[^']|'')+)'/);
       if (match) return json({ value: TITLES.filter((title) => title.name.toLowerCase() === match[1].replace(/''/g, "'").toLowerCase()) });
       match = address.match(/(startswith|contains)\(name,'((?:[^']|'')+)'\)/);

@@ -38,7 +38,7 @@ test("a disagreement sends even a clean result to a person", async () => {
 
 test("a person's decision needs a name and keeps the finding beside it", async () => {
   const { desk } = newDesk();
-  const { id } = await desk.check({ citation: CITE, claim: CLAIM });
+  const { id } = await desk.check({ citation: "Constitution s 92", claim: "Trade among the States “shall be absolutely free”." });
   assert.equal(desk.decide(id, { verdict: "inferred", by: " " }).ok, false);
   assert.equal(desk.decide(id, { verdict: "certain", by: "TK" }).ok, false);
   assert.equal(desk.decide(id, { verdict: "inferred", by: "TK", note: "Applies only once the entity is aware." }).ok, true);

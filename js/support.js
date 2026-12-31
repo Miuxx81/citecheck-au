@@ -4,6 +4,8 @@
 // "directly supported" only when the provision's own words carry the claim, and sends
 // everything it is unsure about to a person.
 
+import { follow } from "./follow.js";
+
 export const VERDICTS = {
   direct: { code: "direct", label: "Directly supported", meaning: "The provision's own words say this." },
   inferred: { code: "inferred", label: "Inferred", meaning: "The provision is on the topic, but the claim goes further than its words or leaves something out." },
@@ -18,7 +20,7 @@ const STOP = new Set(("a an the of to in on at by for with from as and or if is 
 
 const UNITS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
-const NUMBER_WORDS = { ...UNITS, ...TENS };
+export const NUMBER_WORDS = { ...UNITS, ...TENS };
 for (const [tens, value] of Object.entries(TENS)) {
   for (const [unit, small] of Object.entries(UNITS)) if (small < 10) NUMBER_WORDS[`${tens}-${unit}`] = value + small;
 }
@@ -145,6 +147,27 @@ function bearers(text) {
 // "An APP entity" and "the entity" are the same person; "the Commissioner" is not.
 const sameBearer = (a, b) => a.terms.at(-1) === b.terms.at(-1) || a.terms.every((term) => b.terms.includes(term)) || b.terms.every((term) => a.terms.includes(term));
 
+/** Group lines into rules: one for each subsection or definition, and one for a section without them. */
+function rulesOf(lines) {
+  const rules = new Map();
+  for (const line of lines) {
+    const key = line.definition ? `def:${line.definition}` : /^\d/.test(line.path?.[0] || "") ? line.path[0] : "";
+    if (!rules.has(key)) rules.set(key, []);
+    rules.get(key).push(line);
+  }
+  return [...rules.values()];
+}
+
+/** Say what stops a claim from following the text, most telling first. */
+function explain({ extra, order, left }) {
+  const reasons = [];
+  const added = [...new Set(extra)].filter((word) => !/^[$\d]/.test(word) && !COUNTED.test(word));
+  if (added.length) reasons.push(`Not in the provision: ${added.slice(0, 6).map((word) => `“${word}”`).join(", ")}.`);
+  if (order) reasons.push("The provision has the same words in a different order or in a different rule. Check who does what, and which figure goes with which rule.");
+  if (left.length) reasons.push(`You leave out: ${left.slice(0, 3).map((words) => `“${clip(words)}”`).join(", ")}.`);
+  return reasons;
+}
+
 /** How often each word appears across the Act, so common words count for less. */
 export function weigh(act, units) {
   if (act.weights) return act.weights;
@@ -220,26 +243,29 @@ export function assess(claim, located, act, units) {
     }
   }
   const enough = terms.size >= 3;
+  const groups = (located.provisions || [located.provision]).flatMap((provision) => rulesOf(operative.filter((line) => !line.section || line.section === provision.number)));
+  const path = follow(claim, groups, located.heading || "", quotes.length > 0);
   if (!quotes.length) {
     if (!terms.size) {
       return { verdict: "unverifiable", basis: "nothing to compare", reasons: ["The claim has no words this page can compare with the provision."], review: ["Read the provision and decide yourself."], matched: [], missing: [], quotes: checked, elsewhere: [], share: 0 };
     }
-    if (single >= 0.8 && enough) {
+    if (path.follows) {
       basis = "close wording";
-      reasons.push("One subsection contains nearly all of the claim's own words.");
-    } else if (share >= 0.4) {
+      reasons.push("The claim follows the provision's own words, in the same order, and leaves out nothing that changes them.");
+    } else if (Math.max(share, single) >= 0.4) {
       verdict = lower(verdict, "inferred");
-      basis = "partial wording";
-      reasons.push(enough ? "The provision uses some of the claim's words, but not all of them." : "The claim is too short to compare with confidence.");
+      basis = path.extra.length ? "words added" : path.order ? "order differs" : path.left.length ? "words left out" : "partial wording";
+      reasons.push(...explain(path));
+      if (!reasons.length) reasons.push(enough ? "The provision is on this topic, but it does not say this in so many words." : "The claim is too short to compare with confidence.");
     } else {
       verdict = "no_basis";
       basis = "different topic";
       reasons.push("The provision uses few of the claim's words.");
     }
-  } else if (!lost.length && terms.size >= 3 && share < 0.4) {
+  } else if (!lost.length && terms.size && !path.follows && !path.short) {
     verdict = lower(verdict, "inferred");
     basis = "quotation only";
-    reasons.push("The quotation is right, but the words around it are not in the provision.");
+    reasons.push("The quotation is exact. Your own words around it need checking.", ...explain(path));
   }
   // 3. Every amount and period must be in the text.
   const figures = [];
@@ -284,18 +310,13 @@ export function assess(claim, located, act, units) {
     reasons.unshift(`The claim puts this on “${who[0].text}”. The provision puts it on “${whoInLaw[0].text}”.`);
   }
 
-  // 5. Conditions and exceptions the claim leaves out.
-  if (verdict === "direct" && basis !== "verbatim") {
-    const limits = [...new Set([...normalise(text).matchAll(CONDITIONS)].map((match) => match[0]))].filter((word) => !normalise(claim).includes(word));
-    const hedged = /\b(if|unless|except|subject to|where|when|provided)\b/.test(normalise(claim));
-    if (limits.length && !hedged) {
+  // 5. The citation covers several subsections, and another one cuts this one down.
+  if (verdict === "direct" && groups.length > 1) {
+    const limit = groups.map((lines) => normalise(textOf(lines))).find((other) => /^however\b|\b(?:does|do) not apply\b/.test(other));
+    if (limit) {
       verdict = "inferred";
-      basis = "conditions left out";
-      reasons.push(`The provision has conditions the claim leaves out (${limits.slice(0, 4).map((word) => `“${word}”`).join(", ")}).`);
-    } else if (NEGATES.test(normalise(claim)) !== NEGATES.test(normalise(text))) {
-      verdict = "inferred";
-      basis = "negative wording differs";
-      reasons.push("One of the two is worded in the negative and the other is not.");
+      basis = "limited elsewhere";
+      reasons.push(`Another subsection limits this one: “${clip(limit)}”.`);
     }
   }
   // An exact quotation proves the words are there. The words around it can still turn them round.
@@ -316,10 +337,10 @@ export function assess(claim, located, act, units) {
     reasons.push("The citation points to a whole part, so a reader cannot tell which section says this.");
   }
 
-  if (whole.missing.length && verdict !== "direct" && basis !== "figure missing") reasons.push(`Not in the provision: ${whole.missing.slice(0, 8).join(", ")}.`);
+  if (basis === "different topic" && whole.missing.length) reasons.push(`Not in the provision: ${whole.missing.slice(0, 8).map((word) => `“${word}”`).join(", ")}.`);
 
   // 6. Where the words really are, when they are not here.
-  const elsewhere = verdict === "direct" ? [] : findElsewhere({ quotes: lost.map((item) => item.quote), terms, share: Math.max(share, single), act, units, weights, located, numbers: readNumbers(claim) });
+  const elsewhere = verdict === "direct" ? [] : findElsewhere({ claim, quotes: lost.map((item) => item.quote), terms, share: Math.max(share, single), act, units, weights, located, numbers: readNumbers(claim) });
 
   if (verdict === "inferred") review.push("Whether the provision supports the claim is a legal judgment. Read it and decide.");
   if (verdict === "direct" && basis === "close wording") review.push("The match is on wording, not meaning. Read the provision once before you rely on it.");
@@ -330,7 +351,7 @@ export function assess(claim, located, act, units) {
 const clip = (text) => (text.length > 110 ? `${text.slice(0, 107)}…` : text);
 
 /** Look through the rest of the Act for a provision that fits better than the one cited. */
-export function findElsewhere({ quotes = [], terms, share = 0, act, units, weights, located, numbers = [] }) {
+export function findElsewhere({ claim = "", quotes = [], terms, share = 0, act, units, weights, located, numbers = [] }) {
   const found = [];
   const shown = new Set((located?.lines || []).filter((line) => !line.opening).map((line) => `${line.label}${line.text}`));
   for (const provision of act.provisions) {
@@ -348,10 +369,11 @@ export function findElsewhere({ quotes = [], terms, share = 0, act, units, weigh
       if (score >= 0.6 && score >= share + 0.15) found.push({ provision, unit, score, exact: false });
     }
   }
-  // Of two equal fits, the shorter text is the closer one.
+  // A provision whose words the claim follows comes first. Of two equal fits, the shorter wins.
+  if (claim) for (const item of found.sort((a, b) => b.score - a.score).slice(0, 12)) if (follow(claim, rulesOf(item.unit.lines), item.provision.heading).follows) item.score += 1;
   found.sort((a, b) => b.score - a.score || textOf(a.unit.lines).length - textOf(b.unit.lines).length);
   return found.slice(0, 3).map(({ provision, unit, score, exact }) => ({
-    pin: pinOf(provision, unit), heading: provision.heading, exact, score: Math.round(score * 100) / 100,
+    pin: pinOf(provision, unit), heading: provision.heading, exact, score: Math.min(1, Math.round(score * 100) / 100),
     text: clipLong(unit.lines.map((line) => `${line.label ? `${line.label} ` : ""}${line.text}`).join(" ")),
   }));
 }
