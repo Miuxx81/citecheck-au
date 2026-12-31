@@ -15,7 +15,7 @@ let failed = 0;
 const say = (ok, text) => { if (!ok) failed += 1; console.log(`${ok ? "ok  " : "FAIL"} ${text}`); };
 
 async function open(width, height) {
-  const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 })).newPage();
+  const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: width > 600 ? 1.5 : 2 })).newPage();
   page.problems = [];
   page.register = [];
   page.on("pageerror", (error) => page.problems.push(error.message));
@@ -41,7 +41,7 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]
     await finish(page);
     const got = await page.locator("#result h2").first().innerText();
     say(got.includes(want), `${name}: “${label}” → ${got} (${((Date.now() - began) / 1000).toFixed(1)} s)`);
-    await page.locator("#result").screenshot({ path: `${folder}/${name}-${i + 1}.png` });
+    await page.locator("#result").screenshot({ path: `${folder}/${name}-${i + 1}.jpg`, type: "jpeg", quality: 80 });
   }
   if (name === "desktop") {
     await page.fill("#claim", "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.");
@@ -50,14 +50,14 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]
     await finish(page);
     const got = await page.locator("#result h2").first().innerText();
     say(got.includes("Directly supported"), `${name}: typed in, CCA sch 2 s 18(1) → ${got}`);
-    await page.locator("#result").screenshot({ path: `${folder}/${name}-typed.png` });
+    await page.locator("#result").screenshot({ path: `${folder}/${name}-typed.jpg`, type: "jpeg", quality: 80 });
   }
   const wide = await page.evaluate(() => document.documentElement.scrollWidth);
   say(wide <= width, `${name}: page is ${wide} px wide on a ${width} px screen`);
   say(page.register.length > 0 && page.register.every((status) => status === 200), `${name}: ${page.register.length} answers from the live Register, statuses ${[...new Set(page.register)].join(", ")}`);
   say(!page.problems.length, `${name}: ${page.problems.length} errors in the console ${page.problems.slice(0, 3).join(" | ")}`);
   await page.evaluate(() => scrollTo(0, 0));
-  await page.screenshot({ path: `${folder}/${name}-page.png`, fullPage: true });
+  await page.screenshot({ path: `${folder}/${name}-page.jpg`, type: "jpeg", quality: 80, fullPage: true });
 }
 await browser.close();
 server?.kill();
