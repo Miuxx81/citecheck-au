@@ -87,18 +87,19 @@ export class Register {
     const bare = name.replace(/\s+(18|19|20)\d\d$/, "").trim();
     const common = /^(Act|Acts|Amendment|Regulations?|Rules?|Australian?|Commonwealth|National|Protection|General|Other|with|from|and|the)$/i;
     const words = bare.split(/[\s(),]+/).filter((word) => word.length > 3 && !common.test(word)).sort((a, b) => b.length - a.length);
-    const found = new Map();
     // The live API refuses startswith() and isInForce together with a collection, so ask
-    // for contains() and sort out the rest here.
-    for (const phrase of [bare, words[0]]) {
-      if (!phrase || found.size) continue;
+    // for contains() and sort out the rest here. Each answer takes seconds, so ask at once.
+    const ask = async (phrase) => {
+      if (!phrase) return [];
       try {
-        const result = await this.get(query("titles", { filter: `contains(name,${quote(phrase)}) and collection eq 'Act'`, select: "id,name,collection,isInForce", top: 50 }));
-        for (const title of result?.value || []) found.set(title.id, title);
+        return (await this.get(query("titles", { filter: `contains(name,${quote(phrase)}) and collection eq 'Act'`, select: "id,name,collection,isInForce", top: 50 })))?.value || [];
       } catch (error) {
         if (!(error instanceof RegisterUnavailable)) throw error;
+        return [];
       }
-    }
+    };
+    const [whole, longest] = await Promise.all([ask(bare), ask(words[0] === bare ? "" : words[0])]);
+    const found = new Map((whole.length ? whole : longest).map((title) => [title.id, title]));
     const rank = (title) => (title.isInForce ? 0 : 2) + (/\bAmendment\b|Repeal|Consequential/i.test(title.name) ? 4 : 0) + title.name.length / 200;
     return [...found.values()].sort((a, b) => rank(a) - rank(b)).slice(0, 4).map((title) => ({ id: title.id, name: title.name, inForce: title.isInForce }));
   }

@@ -2,6 +2,7 @@
 // find the pinpoint in its text, compare the claim, and check the citation's form.
 import { parseCitation, formatPin } from "./citation.js";
 import { RegisterUnavailable, SITE, localDay } from "./frl.js";
+import { wordsOf } from "./quote-guard.js";
 import { locate, nameProvisions, units, wordFor } from "./statute.js";
 import { VERDICTS, assess } from "./support.js";
 import { austliiLink, checkForm } from "./aglc.js";
@@ -25,6 +26,8 @@ export class Checker {
   constructor({ register, now = () => new Date() }) {
     this.register = register;
     this.now = now;
+    // Every text read on this visit, so the page can tell a real quotation from an invented one.
+    this.read = [];
   }
 
   /**
@@ -34,7 +37,13 @@ export class Checker {
    * :return: A promise of the report. It never throws for a source it cannot read: that is
    *   the verdict "unverifiable", with the reason.
    */
-  async check({ citation, claim = "", asAt = "" }) {
+  async check(input) {
+    const report = await this.run(input);
+    this.read.push(...wordsOf(report));
+    return report;
+  }
+
+  async run({ citation, claim = "", asAt = "" }) {
     const cite = parseCitation(citation);
     const report = {
       input: { citation: String(citation || "").trim(), claim: String(claim || "").trim(), asAt: asAt || "" },

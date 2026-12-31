@@ -93,3 +93,7 @@ body > dialog button { margin-right: 8px; }
   .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
   .assistant-review dd { margin-bottom: 8px; }
 }
+
+/* The page's own note under an answer that quotes words it has not read. */
+#agent-app .quote-note { align-self: flex-start; max-width: 85%; margin-top: -4px; padding: 6px 10px; border-left: 3px solid var(--ns-muted); color: var(--ns-muted); font-size: 0.9375rem; line-height: 1.45; white-space: pre-line; overflow-wrap: break-word; }
+#agent-app .quote-note.unknown { border-left-color: var(--none); color: var(--none); font-weight: 600; }
