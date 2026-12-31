@@ -1,5 +1,5 @@
 # Checks that need the internet: the live Register, a real browser and the contest's own
-# conformance check. It costs nothing on a public repository.
+# conformance check.
 name: live
 on:
   push:
@@ -15,6 +15,24 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm run live
+  evaluation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run evaluate
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save playwright-core@1
+      - run: node scripts/browser_live.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: pictures }
   conformance:
     runs-on: ubuntu-latest
     steps:

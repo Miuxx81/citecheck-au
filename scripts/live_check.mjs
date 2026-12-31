@@ -6,7 +6,9 @@ import { Register } from "../js/frl.js";
 import { parseAct } from "../js/statute.js";
 
 const CASES = [
-  ["Privacy Act 1988 (Cth) s 26WK(2)", "An entity must prepare a statement and give a copy of the statement to the Commissioner as soon as practicable.", "direct"],
+  ["Privacy Act 1988 (Cth) s 15", "An APP entity must not do an act, or engage in a practice, that breaches an Australian Privacy Principle.", "direct"],
+  ["Privacy Act 1988 (Cth) s 26WK(2)", "An entity must prepare a statement and give a copy of the statement to the Commissioner as soon as practicable.", "inferred"],
+  ["Criminal Code Act 1995 (Cth) sch 1 s 5.1(1)", "A fault element for a particular physical element may be intention, knowledge, recklessness or negligence.", "direct"],
   ["Privacy Act 1988 (Cth) s 26WK(2)", "An entity must notify the Commissioner of an eligible data breach within 72 hours.", "no_basis"],
   ["Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)", "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.", "direct"],
   ["Constitution s 92", "Trade among the States “shall be absolutely free”.", "direct"],

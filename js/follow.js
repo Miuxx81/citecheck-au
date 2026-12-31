@@ -55,7 +55,7 @@ export function sentences(lines) {
   let current = [];
   const close = () => { if (current.length) all.push(current); current = []; };
   for (const line of lines) {
-    if (line.kind === "heading" || line.kind === "note" || line.kind === "table") continue;
+    if (line.kind === "heading" || line.kind === "note" || line.kind === "table" || /^(?:Note|Example)(?: \d+)?:/.test(line.text)) continue;
     const pieces = line.text.split(/(?<=[a-z0-9)’'”"]\.)\s+(?=[A-Z“‘(])/);
     pieces.forEach((text, i) => {
       if (i > 0) close();
@@ -154,41 +154,41 @@ export function follow(claim, groups, heading = "", quoted = false) {
   return { follows: !extra.length && !order && !left.length, extra, left: [...new Set(left)], order, sentence: pieces.map((piece) => `${piece.label ? `${piece.label} ` : ""}${piece.text}`).join(" ") };
 }
 
+/** Where the bracket around a place in the text opens, counted from 1, or 0 when there is none. */
 function inBrackets(text, at) {
   const before = text.slice(0, at);
-  return before.lastIndexOf("(") > before.lastIndexOf(")");
+  const open = before.lastIndexOf("(");
+  return open > before.lastIndexOf(")") ? open + 1 : 0;
 }
 
 /** The parts of the sentence that the claim skips, kept only when skipping them matters. */
 function leftOut(places, flat, pieces, quoted) {
   const used = new Set(places);
-  const touched = new Set(places.map((place) => flat[place].piece));
+  // A bracket is an aside only when the claim leaves all of it out.
+  const opened = new Set(flat.filter((token, at) => token.aside && used.has(at)).map((token) => `${token.piece}:${token.aside}`));
+  flat.forEach((token) => { if (opened.has(`${token.piece}:${token.aside}`)) token.aside = 0; });
+  // Sharing only an "and" with a paragraph is not using it.
+  const joins = (token) => token.key === "and" || token.key === "or";
+  const touched = new Set(places.filter((place) => !joins(flat[place])).map((place) => flat[place].piece));
   const left = [];
   const report = (piece, tokensOut) => {
     if (!tokensOut.length) return;
     left.push(pieces[piece].text.slice(tokensOut[0].start, tokensOut.at(-1).end).replace(/\s+/g, " ").trim());
   };
-  const opening = pieces[0];
-  const conditional = opening.words.some((token) => ["if", "when", "where", "unless"].includes(token.key));
-  const forbids = opening.words.some((token) => token.key === "not" || token.key === "no");
-  const obliges = opening.words.some((token) => token.key === "must") && !forbids;
   const lowest = Math.min(...touched);
   const highest = Math.max(...touched);
   pieces.forEach((piece, index) => {
     const mine = flat.map((token, at) => ({ ...token, at })).filter((token) => token.piece === index);
     if (!mine.length) return;
     if (!touched.has(index)) {
-      // A whole paragraph is skipped. "All of these" conditions cannot be, nor can an
-      // alternative way to meet a duty.
-      const join = joinOf(pieces, index);
       if (!piece.label) report(index, mine);
       else if (quoted) { if (index > lowest && index < highest && mine.some(critical)) report(index, mine); }
-      else if ((join === "and" && conditional) || (join === "or" && obliges)) report(index, mine);
+      else if (!mayLeave(pieces, index, touched)) report(index, mine);
       return;
     }
     let run = [];
     const flush = (atEnd) => {
-      if (run.length && !harmless(run, piece, mine, atEnd, quoted)) report(index, run);
+      if (run.length && !harmless(run, pieces, index, mine, atEnd, quoted)) report(index, run);
       run = [];
     };
     for (const token of mine) {
@@ -200,29 +200,90 @@ function leftOut(places, flat, pieces, quoted) {
   return left;
 }
 
-/** How a paragraph is joined to its neighbours: by its own "and" or "or", or the next one's. */
+/** The paragraphs of the list that a paragraph is in, from first to last, with all they hold. */
+function listOf(pieces, index) {
+  const { depth } = pieces[index];
+  let first = index;
+  let last = index;
+  // A line at a lesser depth ends the list.
+  while (first > 0 && pieces[first - 1].depth >= depth) first -= 1;
+  while (last + 1 < pieces.length && pieces[last + 1].depth >= depth) last += 1;
+  return { first, last };
+}
+
+/** How a paragraph is joined to its neighbours: by its own "and" or "or", or the nearest one's. */
 function joinOf(pieces, index) {
-  for (let i = index; i < pieces.length; i++) {
-    if (pieces[i].depth !== pieces[index].depth) continue;
-    if (pieces[i].join) return pieces[i].join;
-  }
-  for (let i = index - 1; i >= 0; i--) if (pieces[i].depth === pieces[index].depth && pieces[i].join) return pieces[i].join;
+  const { first, last } = listOf(pieces, index);
+  const { depth } = pieces[index];
+  for (let i = index; i <= last; i++) if (pieces[i].depth === depth && pieces[i].join) return pieces[i].join;
+  for (let i = index - 1; i >= first; i--) if (pieces[i].depth === depth && pieces[i].join) return pieces[i].join;
   return null;
 }
 
-/** Skipped words that cannot change the meaning: one item of a list, or a bracketed aside. */
-function harmless(run, piece, all, atEnd, quoted) {
+/** The words a paragraph hangs from: every line above it at a lesser depth. */
+function aboveOf(pieces, index) {
+  const above = [];
+  let { depth } = pieces[index];
+  for (let i = index - 1; i >= 0 && depth > 0; i--) if (pieces[i].depth < depth) { above.unshift(pieces[i]); depth = pieces[i].depth; }
+  return above;
+}
+
+/** May a claim leave out this whole paragraph? */
+function mayLeave(pieces, index, touched) {
+  const { first, last } = listOf(pieces, index);
+  for (let i = first; i <= last; i++) if (touched.has(i)) return mayDrop(joinOf(pieces, index), aboveOf(pieces, index));
+  // Its whole list is left out, so what counts is the paragraph that holds the list.
+  const parent = first - 1;
+  return parent >= 0 && Boolean(pieces[parent].label) && pieces[parent].depth > 1 && !touched.has(parent) && mayLeave(pieces, parent, touched);
+}
+
+/**
+ * May a claim drop one paragraph of a list?
+ *
+ * "And" joins either duties, each of which stands alone, or conditions, which do not. "Or"
+ * joins alternatives. One of them alone is a fair statement of a bar or a power, but not of a
+ * duty, which can be met another way, nor of a definition.
+ */
+function mayDrop(join, above) {
+  const tail = above.at(-1)?.text || "";
+  const words = above.flatMap((piece) => piece.words);
+  if (join === "or") return governs(words) === "open" || /\b(?:who|that|which|whom)\s*:?\s*$/i.test(tail);
+  const conditional = words.some((token) => CONDITION.has(token.key)) || /\b(?:who|that|which|whom|whose)\s*:?\s*$/i.test(tail);
+  return !conditional && governs(words) === "duty";
+}
+
+const CONDITION = new Set(["if", "when", "where", "while", "unless", "except", "only"]);
+const OPENS = /^(?:not|no|never|may|if|when|where|unlawful.*|offen[cs].*)$/;
+
+/** What the last word of force before a point does: "duty", "open" (a bar, a power or a condition), or null. */
+function governs(words) {
+  for (let i = words.length - 1; i >= 0; i--) {
+    if (words[i].key === "must") return words[i + 1]?.key === "not" ? "open" : "duty";
+    if (words[i].key === "unless" || words[i].key === "except") return "duty";
+    if (OPENS.test(words[i].key)) return "open";
+  }
+  return null;
+}
+
+/** Skipped words that cannot change the meaning: one of several alternatives, or a bracketed aside. */
+function harmless(run, pieces, index, all, atEnd, quoted) {
   // A bracket can hold the exception: "(other than a casual employee)".
   if (run.some(critical)) return false;
   const core = run.filter((token) => !token.aside);
   if (!core.length || core.every((token) => token.key === "and" || token.key === "or")) return true;
   if (quoted) return true;
-  const first = core[0].key;
-  const last = core.at(-1).key;
-  const joins = (key) => key === "and" || key === "or";
-  // ", or other officer" and "dramatic, musical or": items of a list the claim picks from.
-  if (joins(first) && core.length <= 9) return true;
-  if (!atEnd && joins(last) && core.length <= 9) return true;
-  const inside = core.findIndex((token) => joins(token.key));
-  return !atEnd && inside > 0 && core.length <= 6 && /,/.test(piece.text.slice(run[0].start - 2, run.at(-1).end));
+  // "Fair and reasonable" is not "fair", so only alternatives can go: ", or other officer",
+  // "dramatic, musical or".
+  if (core.some((token) => token.key === "and")) return false;
+  const or = core.findIndex((token) => token.key === "or");
+  if (or < 0) return false;
+  const text = pieces[index].text.slice(run[0].start, run.at(-1).end);
+  // In the middle, only a plain run of items: "literary[, dramatic, musical or artistic] work".
+  const listed = or === 0 ? core.length <= 9 : or === core.length - 1 ? !atEnd && core.length <= 9 : !atEnd && /,\s*$/.test(pieces[index].text.slice(0, run[0].start)) && /^[\w-]+(?:\s*,\s*[\w-]+)*,?\s+or\s+[\w-]+$/.test(text);
+  if (!listed) return false;
+  const before = [...aboveOf(pieces, index).flatMap((piece) => piece.words), ...all.filter((token) => token.at < run[0].at)];
+  const force = governs(before);
+  if (force) return force === "open";
+  // Nothing of force yet: the list names who the rule is about, if the force comes later.
+  return all.some((token) => token.at > run.at(-1).at && (token.key === "must" || OPENS.test(token.key)));
 }

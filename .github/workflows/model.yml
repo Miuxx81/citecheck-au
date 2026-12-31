@@ -1,0 +1,25 @@
+# Runs the three agents on a real model through GitHub Models' free tier. Started by hand,
+# or by a change to the agents.
+name: model
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [citecheck_au.hocon, scripts/model_live.mjs, .github/workflows/model.yml]
+permissions:
+  contents: read
+  models: read
+jobs:
+  agents:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save playwright-core@1
+      - run: node scripts/model_live.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: model-pictures, path: pictures }
