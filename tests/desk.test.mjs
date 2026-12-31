@@ -20,7 +20,7 @@ test("a model cannot claim support with words that are not in the Act", async ()
 
 test("a model's reading leaves the finding and the decision alone", async () => {
   const { desk } = newDesk();
-  const { id } = await desk.check({ citation: CITE, claim: "Penguins may elect the governor of a lighthouse." });
+  const { id } = await desk.check({ citation: CITE, claim: "Penguins elect the governor of the lighthouse." });
   assert.equal(desk.addReading(id, reading({ reason: "I think this is close enough to count." })).agrees, false);
   const item = desk.find(id);
   assert.equal(item.report.verdict.code, "no_basis");
