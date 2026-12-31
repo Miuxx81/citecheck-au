@@ -1,69 +1,99 @@
-// Runs the page's three agents on a real model, through GitHub Models' free tier. The page
-// makes its usual requests. They are passed on to GitHub instead of Otari, because an Otari
-// key belongs to a person. Needs GITHUB_TOKEN with "models: read", Chrome and playwright-core.
+// Runs the page's three agents on a real open-weight model in Ollama, so it needs no key and
+// costs nothing. The page makes its usual requests. They are passed to Ollama instead of
+// Otari, because an Otari key belongs to a person. Needs Ollama, Chrome and playwright-core.
+//   MODEL=qwen3:4b node scripts/model_live.mjs [folder for pictures]
+//
+// A model on a small processor is far slower than a hosted one, so the page's clock is slowed
+// to a thirtieth. Nothing else about the page changes.
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 
-const MODEL = process.env.MODEL || "openai/gpt-4.1-mini";
+const MODEL = process.env.MODEL || "qwen3:4b";
+const OLLAMA = process.env.OLLAMA_URL || "http://127.0.0.1:11434/v1";
+const SLOWER = 30;
 const folder = process.argv[2] || "pictures";
 mkdirSync(folder, { recursive: true });
 const server = spawn("node", ["scripts/serve_site.mjs", ".", "--port", "8093"], { stdio: "ignore" });
 await new Promise((done) => setTimeout(done, 1500));
 const browser = await chromium.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", args: ["--no-sandbox"] });
-const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 })).newPage();
+const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 })).newPage();
+page.setDefaultTimeout(120000);
+await page.addInitScript((slower) => {
+  const now = Date.now.bind(Date);
+  const wait = window.setTimeout.bind(window);
+  const began = now();
+  Date.now = () => Math.round(began + (now() - began) / slower);
+  window.setTimeout = (run, ms, ...rest) => wait(run, ms > 5000 ? ms * slower : ms, ...rest);
+}, SLOWER);
 const problems = [];
 page.on("pageerror", (error) => problems.push(error.message));
-page.on("console", (message) => ["error", "warning"].includes(message.type()) && problems.push(message.text()));
+page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
 const open = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+const who = (system) => (/You are the provision reader/.test(system) ? "Provision reader" : /You are the exception finder/.test(system) ? "Exception finder" : "Desk");
 let calls = 0;
+let real = 0;
+let waiting = 0;
 await page.route("https://api.otari.ai/**", async (route) => {
   const request = route.request();
   if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: open });
-  if (request.method() === "GET") return route.fulfill({ status: 200, headers: { ...open, "content-type": "application/json" }, body: JSON.stringify({ data: [{ id: "alibaba/qwen3.8-flash" }] }) });
-  const body = JSON.parse(request.postData());
-  const asked = body.model;
-  body.model = MODEL;
-  for (let attempt = 0; ; attempt++) {
-    const reply = await fetch("https://models.github.ai/inference/chat/completions", { method: "POST", headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  const body = request.method() === "POST" ? JSON.parse(request.postData()) : null;
+  if (!body) return route.fulfill({ status: 200, headers: { ...open, "content-type": "application/json" }, body: JSON.stringify({ data: [] }) });
+  waiting += 1;
+  const n = (calls += 1);
+  const began = Date.now();
+  try {
+    const reply = await fetch(`${OLLAMA}/chat/completions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, model: MODEL, reasoning_effort: "none", temperature: 0, seed: 7 }), signal: AbortSignal.timeout(15 * 60000) });
     const text = await reply.text();
-    calls += 1;
-    const system = body.messages.filter((m) => m.role === "system").map((m) => m.content).join(" ").slice(0, 60).replace(/\s+/g, " ");
-    const tools = [...text.matchAll(/"name":"([\w-]+)"/g)].map((m) => m[1]);
-    console.log(`call ${calls}: page asked for ${asked}, ${MODEL} answered ${reply.status}${tools.length ? `, calls ${tools.join(", ")}` : ""} [${system}…]${reply.ok ? "" : ` ${text.slice(0, 300)}`}`);
-    if (process.env.SHOW) console.log(`      sent: ${JSON.stringify({ ...body, messages: body.messages.length, tools: (body.tools || []).map((tool) => tool.function.name) })}\n      got: ${text.slice(0, 900)} … ${text.slice(-500)}`);
-    if (reply.status === 429 && attempt < 4) { await new Promise((done) => setTimeout(done, Math.min(60, Number(reply.headers.get("retry-after")) || 20) * 1000)); continue; }
-    return route.fulfill({ status: reply.status, headers: { ...open, "content-type": reply.headers.get("content-type") || "application/json" }, body: text });
+    const pieces = text.split("\n").filter((line) => line.startsWith("data: {")).map((line) => JSON.parse(line.slice(6)));
+    if (pieces.some((piece) => piece.model)) real += 1;
+    const deltas = pieces.map((piece) => piece.choices?.[0]?.delta || {});
+    const said = deltas.map((delta) => delta.content || "").join("");
+    const tools = deltas.flatMap((delta) => delta.tool_calls || []).map((tool) => `${tool.function?.name || ""} ${tool.function?.arguments || ""}`).join(" ");
+    console.log(`[${n}] ${who(body.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n"))}, ${pieces.find((piece) => piece.model)?.model || `status ${reply.status}`}, ${Math.round((Date.now() - began) / 1000)} s: ${tools ? `CALLS ${tools}` : ""}${said ? ` SAYS ${said.replace(/\s+/g, " ").slice(0, 500)}` : ""}${pieces.length ? "" : text.slice(0, 300)}`);
+    await route.fulfill({ status: reply.status, headers: { ...open, "content-type": reply.headers.get("content-type") || "text/event-stream" }, body: text });
+  } catch (error) {
+    console.log(`[${n}] failed: ${error.message}`);
+    await route.abort().catch(() => {});
   }
+  waiting -= 1;
 });
 await page.goto("http://127.0.0.1:8093/");
 await page.waitForSelector("#samples button");
 await page.locator("#agent-app input[placeholder*=\"API key\"]").fill("placeholder-not-a-key");
 await page.getByRole("button", { name: "Save and start" }).click();
 await page.waitForTimeout(3000);
-await page.locator("#samples button").first().click();
-await page.waitForFunction(() => !document.querySelector("#check-button").disabled, null, { timeout: 120000 });
-const before = await page.locator("#result h2").first().innerText();
 
 async function ask(text) {
+  console.log(`\n> ${text}`);
   await page.fill("#ns-input", text);
   await page.getByRole("button", { name: "Send" }).click();
-  let seen = -1;
-  // Done when no call has been made for 25 seconds.
-  for (let quiet = 0; quiet < 25; quiet += 5) { await page.waitForTimeout(5000); if (calls !== seen) { seen = calls; quiet = 0; } }
-  console.log(`\n> ${text}\n${(await page.locator("#agent-app").innerText()).slice(-1600)}\n`);
+  await page.waitForTimeout(5000);
+  for (let quiet = 0; quiet < 12; quiet += 1) { await page.waitForTimeout(1000); if (waiting) quiet = 0; }
 }
+const desk = () => page.evaluate(async () => (await import("/js/app.js")).App.desk.rows());
+
+await page.locator("#samples button").first().click();
+await page.waitForFunction(() => !document.querySelector("#check-button").disabled);
+const before = (await desk())[0];
 await ask("Have both readers read check C1 and tell me what they found.");
-const readings = await page.evaluate(() => [...document.querySelectorAll("#result .review")].map((node) => node.innerText).join("\n"));
-await ask("Check this for me: \"A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.\" Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)");
-const after = await page.locator("#result h2").first().innerText();
-await page.locator("#assistant").screenshot({ path: `${folder}/model-assistant.png` });
-await page.locator("#result").screenshot({ path: `${folder}/model-result.png` });
-await page.locator("#desk").screenshot({ path: `${folder}/model-desk.png` });
-console.log(`Finding on C1 before the readers: ${before}`);
-console.log(`Result sheet at the end: ${after}`);
-console.log(`Readings shown on the page:\n${readings || "(none)"}`);
-console.log(`${calls} model calls. Page errors: ${problems.join(" | ") || "none"}`);
+await page.locator("#result").screenshot({ path: `${folder}/model-result.jpg`, type: "jpeg", quality: 60 });
+await ask("Is this right? \"A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.\" Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)");
+const rows = await desk();
+await page.locator("#assistant").screenshot({ path: `${folder}/model-assistant.jpg`, type: "jpeg", quality: 60 });
+console.log("\nOn the desk at the end:");
+for (const row of rows) console.log(JSON.stringify(row, ["id", "claim", "citation", "found", "why", "model", "decision"], 1));
+const first = rows.find((row) => row.id === before.id);
+const tests = [
+  ["a real model answered every call", calls > 0 && real === calls],
+  ["both readers recorded a reading of C1", /Provision reader/.test(first?.model || "") && /Exception finder/.test(first?.model || "")],
+  ["the agents did not change the finding or decide", first?.found === before.found && !first?.decision],
+  ["the desk put a citation given in chat on the desk", rows.length > 1],
+  ["no errors on the page", !problems.length],
+];
+console.log("");
+for (const [name, ok] of tests) console.log(`${ok ? "ok  " : "FAIL"} ${name}`);
+console.log(`${calls} model calls to ${MODEL}. ${problems.slice(0, 5).join(" | ")}`);
 await browser.close();
 server.kill();
-process.exitCode = calls > 0 && /reader|finder/i.test(readings) ? 0 : 1;
+process.exitCode = tests.every(([, ok]) => ok) ? 0 : 1;

@@ -217,7 +217,8 @@ function joinOf(pieces, index) {
   const { depth } = pieces[index];
   for (let i = index; i <= last; i++) if (pieces[i].depth === depth && pieces[i].join) return pieces[i].join;
   for (let i = index - 1; i >= first; i--) if (pieces[i].depth === depth && pieces[i].join) return pieces[i].join;
-  return null;
+  // "Any of the following matters:" joins its list without the word.
+  return /\b(?:any|one) (?:one )?(?:or more )?of the following\b[^.;]*:\s*$/i.test(pieces[first - 1]?.text || "") ? "or" : null;
 }
 
 /** The words a paragraph hangs from: every line above it at a lesser depth. */
