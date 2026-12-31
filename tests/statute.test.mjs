@@ -55,3 +55,9 @@ test("reads a privacy principle's own numbering", () => {
 test("stops at the endnotes", () => {
   assert.ok(!privacy().provisions.at(-1).lines.some((line) => /26WK amended/.test(line.text)));
 });
+
+test("a long section number is read, and an unnumbered heading is not counted as missing", () => {
+  const act = parseAct([{ path: "a", html: '<p class="TOC5">44ZZOAAA Information</p><p class="TOC5">Overview of the principles</p><p class="ActHead5">44ZZOAAA  Information</p><p class="subsection">(1) The Commission must publish it.</p>' }]);
+  assert.equal(act.listed, 1);
+  assert.equal(act.provisions[0].number, "44ZZOAAA");
+});

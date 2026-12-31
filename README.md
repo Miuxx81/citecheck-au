@@ -49,7 +49,7 @@ Needs Node.js 22 or newer. There is nothing to install.
 ```shell
 npm start        # http://localhost:8080
 npm test         # no network needed
-npm run live     # nine checks against the live Register
+npm run live     # eleven checks against the live Register
 npm run evaluate # every labelled claim, on the live Register
 ```
 
