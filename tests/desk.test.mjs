@@ -1,0 +1,72 @@
+// A model may give an opinion. Only a person decides, and nothing is overwritten.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Desk } from "../js/desk.js";
+import { now, newDesk } from "./helpers.mjs";
+
+const CLAIM = "An entity must prepare a statement and give a copy of the statement to the Commissioner as soon as practicable.";
+const CITE = "Privacy Act 1988 (Cth) s 26WK(2)";
+const reading = (changes = {}) => ({ reader: "Provision reader", verdict: "direct", quote: "give a copy of the statement to the Commissioner", reason: "The words impose this on the entity.", ...changes });
+
+test("a model cannot claim support with words that are not in the Act", async () => {
+  const { desk } = newDesk();
+  const { id } = await desk.check({ citation: CITE, claim: CLAIM });
+  assert.equal(desk.addReading(id, reading({ quote: "notify the Commissioner within seventy-two hours" })).ok, false);
+  assert.equal(desk.addReading(id, reading({ quote: "" })).ok, false);
+  assert.equal(desk.addReading(id, reading({ quote: "the entity" })).ok, false, "too short to mean anything");
+  assert.equal(desk.find(id).readings.length, 0);
+  assert.equal(desk.addReading(id, reading()).ok, true);
+});
+
+test("a model's reading leaves the finding and the decision alone", async () => {
+  const { desk } = newDesk();
+  const { id } = await desk.check({ citation: CITE, claim: "An entity must notify the Commissioner within 72 hours." });
+  assert.equal(desk.addReading(id, reading({ reason: "I think this is close enough to count." })).agrees, false);
+  const item = desk.find(id);
+  assert.equal(item.report.verdict.code, "no_basis");
+  assert.equal(item.decision, null);
+  assert.equal(desk.needsReview(item), true);
+});
+
+test("a disagreement sends even a clean result to a person", async () => {
+  const { desk } = newDesk();
+  const item = await desk.check({ citation: "Constitution s 92", claim: "Trade among the States “shall be absolutely free”." });
+  assert.equal(desk.needsReview(item), false);
+  desk.addReading(item.id, reading({ verdict: "inferred", quote: "", reason: "The section starts with a condition about customs duties." }));
+  assert.equal(desk.needsReview(item), true);
+});
+
+test("a person's decision needs a name and keeps the finding beside it", async () => {
+  const { desk } = newDesk();
+  const { id } = await desk.check({ citation: CITE, claim: CLAIM });
+  assert.equal(desk.decide(id, { verdict: "inferred", by: " " }).ok, false);
+  assert.equal(desk.decide(id, { verdict: "certain", by: "TK" }).ok, false);
+  assert.equal(desk.decide(id, { verdict: "inferred", by: "TK", note: "Applies only once the entity is aware." }).ok, true);
+  const row = desk.rows()[0];
+  assert.equal(row.found, "Directly supported");
+  assert.equal(row.decision, "Inferred");
+  assert.match(row.by, /^TK, 2027-01-01/);
+});
+
+test("the desk survives a reload and a damaged store", async () => {
+  const { desk, storage, checker } = newDesk();
+  await desk.check({ citation: CITE, claim: CLAIM });
+  const again = new Desk({ checker, storage, now });
+  assert.equal(again.items.length, 1);
+  assert.equal((await again.check({ citation: CITE })).id, "C2");
+  assert.equal(new Desk({ checker, storage: { getItem: () => "{broken", setItem() {} }, now }).items.length, 0);
+});
+
+test("the record says what was found, what was decided and where the text came from", async () => {
+  const { desk } = newDesk();
+  const { id } = await desk.check({ citation: CITE, claim: CLAIM });
+  desk.decide(id, { verdict: "direct", by: "TK" });
+  const text = desk.toMarkdown();
+  for (const part of ["*Privacy Act 1988* (Cth) s 26WK(2)", "C2026C00555", "compilation 105", "TK", "CC BY 4.0"]) assert.ok(text.includes(part), part);
+});
+
+test("a spreadsheet cannot run a claim as a formula", async () => {
+  const { desk } = newDesk();
+  await desk.check({ citation: CITE, claim: '=HYPERLINK("https://evil.example","x")' });
+  assert.ok(desk.toCsv().includes(`"'=HYPERLINK(""https://evil.example"",""x"")"`));
+});

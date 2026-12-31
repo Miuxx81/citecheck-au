@@ -1,0 +1,10 @@
+CiteCheck AU
+Licensed under the Apache License 2.0 (see LICENSE).
+
+This site includes:
+- runtime/, assistant.css, site.js and scripts/serve_site.mjs, from or based on
+  https://github.com/cognizant-ai-labs/agentic-web (Apache 2.0). runtime/ is unchanged;
+  runtime/README.md lists how it differs from nsdeploy's.
+- Hanken Grotesk and STIX Two Text (SIL Open Font License 1.1, see fonts/).
+- Test fixtures of Commonwealth legislation, © Commonwealth of Australia, from the Federal
+  Register of Legislation, CC BY 4.0. See tests/fixtures/README.md.

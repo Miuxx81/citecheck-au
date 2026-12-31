@@ -1,0 +1,86 @@
+{
+  "brand": "CiteCheck AU",
+  "networks": [
+    {
+      "name": "citecheck_au",
+      "front_man": "citecheck_desk",
+      "hocon": "./citecheck_au.network.json",
+      "description": "I check Australian legal citations against the Federal Register of Legislation, and I can read a provision for you as a second opinion.",
+      "tags": [
+        "agentified-website",
+        "law",
+        "australia",
+        "legislation",
+        "citation"
+      ],
+      "sample_queries": [
+        "Check this: an entity must notify the Commissioner within 72 hours. I cited Privacy Act 1988 (Cth) s 26WK(2).",
+        "What does Privacy Act 1988 (Cth) s 6(1) say “personal information” means?",
+        "I wrote that a person must not engage in misleading or deceptive conduct in trade or commerce, citing Competition and Consumer Act 2010 (Cth) sch 2 s 18. Check it, then get a second reading and look for exceptions.",
+        "Does Constitution s 51(xx) let Parliament make laws about foreign corporations?",
+        "Is “section 6 (1), Privacy Act 1988” written the way AGLC4 asks?",
+        "What did the High Court decide in Mabo v Queensland (No 2)?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "This network calls no other agent site."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "citecheck_au",
+    "front_man": "citecheck_desk",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#2a3fb8"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "citecheck_au",
+        "front_man": "citecheck_desk",
+        "aliases": [
+          "citecheck_au",
+          "citecheck_desk"
+        ],
+        "url": "citecheck_au"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "check_citation",
+      "read_provision",
+      "list_checks",
+      "add_check",
+      "get_check_text",
+      "add_reading"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "citecheck_au",
+      "front_man": "citecheck_desk",
+      "aliases": [
+        "citecheck_au",
+        "citecheck_desk"
+      ],
+      "url": "citecheck_au"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

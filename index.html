@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>CiteCheck AU</title>
+  <meta name="description" content="Check an Australian legal citation against the Federal Register of Legislation: does the provision exist, and do its words support your claim?">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="agent-manifest" href="agent-manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assistant.css">
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <a class="skip" href="#check">Skip to the checker</a>
+  <header class="top">
+    <a class="mark" href="#check">CiteCheck AU</a>
+    <nav aria-label="On this page">
+      <a href="#desk">Review desk <span id="nav-waiting" class="count" hidden></span></a>
+      <a href="#assistant">Assistant</a>
+      <a href="#method">How it decides</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="check" class="check" aria-labelledby="check-title">
+      <div class="lead">
+        <h1 id="check-title">Does the Act say what you say it says?</h1>
+        <p>Give your claim and its citation. CiteCheck opens the provision on the Federal Register of Legislation and compares its words with yours.</p>
+      </div>
+
+      <form id="check-form" class="entry" novalidate>
+        <fieldset class="mode">
+          <legend class="unseen">What to check</legend>
+          <label><input type="radio" name="mode" value="one" checked> One citation</label>
+          <label><input type="radio" name="mode" value="list"> A list of footnotes</label>
+        </fieldset>
+
+        <div id="one-fields">
+          <label for="claim">Your claim</label>
+          <textarea id="claim" rows="3" maxlength="1500" placeholder="What you wrote in your text. Leave empty to check only that the citation is real."></textarea>
+          <label for="citation">Its citation</label>
+          <input id="citation" type="text" maxlength="400" autocomplete="off" spellcheck="false" placeholder="Privacy Act 1988 (Cth) s 26WK(2)">
+        </div>
+
+        <div id="list-fields" hidden>
+          <label for="list">Footnotes, one to a line</label>
+          <textarea id="list" rows="8" maxlength="12000" spellcheck="false" placeholder="Privacy Act 1988 (Cth) s 6(1).&#10;Your claim | Privacy Act 1988 (Cth) s 26WK(2)."></textarea>
+          <p class="hint">To check support as well, put the claim first, then a vertical bar.</p>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="as-at">Law as at <span class="soft">(optional)</span></label>
+            <input id="as-at" type="date" min="1901-01-01">
+          </div>
+          <button id="check-button" class="primary" type="submit">Check</button>
+        </div>
+        <p id="check-status" class="status" role="status"></p>
+      </form>
+
+      <div class="samples">
+        <p id="samples-title">Try one</p>
+        <ul id="samples" aria-labelledby="samples-title"></ul>
+      </div>
+    </section>
+
+    <section id="result" class="result" aria-label="Result" tabindex="-1" hidden></section>
+
+    <section id="desk" class="desk" aria-labelledby="desk-title">
+      <div class="desk-head">
+        <h2 id="desk-title">Review desk</h2>
+        <p id="desk-summary"></p>
+        <div class="desk-tools">
+          <label for="desk-filter">Show</label>
+          <select id="desk-filter">
+            <option value="all">Everything</option>
+            <option value="waiting">Waiting for a person</option>
+            <option value="decided">Decided</option>
+          </select>
+          <button id="export-csv" type="button">Save as CSV</button>
+          <button id="export-md" type="button">Save as Markdown</button>
+          <button id="clear-desk" type="button">Clear desk</button>
+        </div>
+      </div>
+      <ol id="desk-list" class="desk-list"></ol>
+      <p class="hint">Checks stay in this browser. Your claim is never sent to the Register, only the name of the law.</p>
+    </section>
+
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask for a second reading</h2>
+      <p>Three agents run in your browser. One checks citations on this page. One reads the provision for you, and one looks for the exception you missed. They can add an opinion to the desk. They cannot change a verdict or decide for you.</p>
+      <p class="assistant-note">The assistant needs your own AI provider key. Your messages, and the checks it reads, go to that provider. The checker above needs no key and sends nothing to an AI.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+
+    <section id="method" class="method" aria-labelledby="method-title">
+      <h2 id="method-title">How it decides</h2>
+      <p>The check compares words. It does not reason about law, so it says less than it might and hands the rest to you.</p>
+      <dl class="verdicts">
+        <div data-verdict="direct"><dt>Directly supported</dt><dd>Your quotation is in the provision exactly and your words around it agree, or one subsection holds nearly all your words with the same force, figures and person, and no condition you left out.</dd></div>
+        <div data-verdict="inferred"><dt>Inferred</dt><dd>The provision is on your topic, but you go further than its words, leave out a condition, or say “may” where it says “must”.</dd></div>
+        <div data-verdict="no_basis"><dt>No basis found</dt><dd>The law or the pinpoint does not exist, a quotation or figure is not there, or the provision is about something else.</dd></div>
+        <div data-verdict="unverifiable"><dt>Cannot verify</dt><dd>The source is a case, a state or territory law, or something this page could not open. That is not a finding against you.</dd></div>
+      </dl>
+      <h3>What it does not do</h3>
+      <ul>
+        <li>It does not read cases. It checks how a case is cited and gives you a link to look it up on AustLII, which it does not open.</li>
+        <li>It does not check state or territory legislation.</li>
+        <li>It does not know how courts have read a provision, or whether a definition elsewhere changes it.</li>
+        <li>It reads the Register's web text. The authorised version is the PDF on the Register.</li>
+      </ul>
+      <p>AGLC4 rule numbers refer to the <cite>Australian Guide to Legal Citation</cite> (4th ed, 2018).</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Legislation text comes from the <a href="https://www.legislation.gov.au/" rel="noopener">Federal Register of Legislation</a>, © Commonwealth of Australia, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, cut into sections and marked up here. The Register has the latest law. CiteCheck AU is independent of the Register, AustLII and the AGLC's publishers.</p>
+    <p>A study and research aid, not legal advice. Open source under Apache 2.0.</p>
+  </footer>
+</body>
+</html>

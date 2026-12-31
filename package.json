@@ -1,0 +1,16 @@
+{
+  "name": "citecheck-au",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Checks Australian legal citations against the Federal Register of Legislation. An open agentic website.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "live": "node scripts/live_check.mjs",
+    "start": "node scripts/serve_site.mjs . --port 8080"
+  }
+}

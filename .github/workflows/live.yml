@@ -1,0 +1,28 @@
+# Checks that need the internet: the live Register, a real browser and the contest's own
+# conformance check. It costs nothing on a public repository.
+name: live
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run live
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: git clone --depth 1 https://github.com/cognizant-ai-labs/agentic-web.git ../agentic-web
+      - run: |
+          node scripts/serve_site.mjs . --port 8080 &
+          sleep 2
+          node ../agentic-web/conformance/check_site.mjs http://localhost:8080/ --local-site --scripted-only
