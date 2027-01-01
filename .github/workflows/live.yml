@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      address:
+        description: Also check the published site at this address
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -47,3 +51,16 @@ jobs:
           node scripts/serve_site.mjs . --port 8080 &
           sleep 2
           node ../agentic-web/conformance/check_site.mjs http://localhost:8080/ --local-site --scripted-only
+  published:
+    if: github.event_name == 'workflow_dispatch' && inputs.address != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save playwright-core@1
+      - run: node scripts/browser_live.mjs "$ADDRESS"
+        env: { ADDRESS: "${{ inputs.address }}" }
+      - run: git clone --depth 1 https://github.com/cognizant-ai-labs/agentic-web.git ../agentic-web
+      - run: node ../agentic-web/conformance/check_site.mjs "$ADDRESS" --scripted-only
+        env: { ADDRESS: "${{ inputs.address }}" }
