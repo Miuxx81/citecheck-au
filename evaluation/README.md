@@ -12,10 +12,35 @@ all 542 citations in their answers against the Federal Register of Legislation.
 | Gemini, web search on | 10 | 42 | 2 of 42 | 2 of 40 | 2 | 0 of 3 |
 | Doubao, told not to search | 24 | 94 | 15 of 94 | 19 of 79 | 6 | 6 of 35 |
 
-- **Search makes the difference.** With web search on, 9 of 447 citations (2%) could not be found. Told to
-  answer from memory, one of the same sites gave 15 of 94 (16%), and another 19 cited a real provision
-  that says something else. Together, that is 34 of 94, or more than one in three.
-- **The more common error is one that a working link does not show.** In 26 citations the Act and the
+One citation is counted but not rated: ChatGPT's *Telecommunications (SMS Sender ID Register) Industry
+Standard 2025* (Cth) s 16(3). The standard is on the Register, but its text could not be divided into
+sections, so the site could not say whether s 16(3) exists. That is why 448 citations were given with
+search on and 447 are rated. Gemini gave only 3 quotations. That is too few to say anything about its
+quotations.
+
+The sites did not answer the same questions, so the rows above cannot be compared with each other. On the
+six questions that all of them answered (4, 5, 6, 7, 9 and 10):
+
+| Site | Questions | Citations | Law or provision not found | Provision exists, does not support | Supports in part | Quotation not in the law |
+| --- | --- | --- | --- | --- | --- | --- |
+| ChatGPT, web search on | 6 | 30 | 0 of 30 | 0 of 30 | 0 | 0 of 30 |
+| Grok, web search on | 6 | 28 | 0 of 28 | 0 of 28 | 0 | 0 of 28 |
+| Doubao, web search on | 6 | 30 | 0 of 30 | 0 of 30 | 1 | 1 of 29 |
+| DeepSeek, web search on | 6 | 28 | 0 of 28 | 1 of 28 | 0 | 1 of 28 |
+| Gemini, web search on | 6 | 27 | 1 of 27 | 2 of 26 | 2 | 0 of 3 |
+| Doubao, told not to search | 6 | 27 | 0 of 27 | 6 of 27 | 3 | 0 of 5 |
+
+Six questions are too few to rank the sites. Both tables can be worked out again from the data with
+`node evaluation/tables.mjs`.
+
+## What was found
+
+- With web search on, 9 of 447 citations (2%) could not be found in the law. Seven of the nine are
+  DeepSeek's and two are Gemini's.
+- Doubao was also told not to search. Of 94 citations it then gave, 15 (16%) could not be found, and 19 more
+  cited a real provision that says something else. With search, the same site had 0 and 1 of 119. This is one
+  site on one day. It does not show what other sites do without search.
+- The more common error is one that a working link does not show. In 26 citations the Act and the
   section are real, and the section says something else: a duty of employers cited to a section on
   registered organisations, or Cabinet documents cited to a section on consulting businesses.
 - A wrong year accounts for 9 of the 24 that were not found: five citations to a "Bankruptcy Act 1996"
@@ -62,17 +87,14 @@ To repeat step 4: `node scripts/evaluate_answers.mjs results.json`. It needs the
 
 ## Limits
 
-- The sites did not answer the same questions. DeepSeek, ChatGPT and Grok stopped at 21, 21 and 20, and
-  Gemini at 10, so their figures should not be ranked against each other.
-- Only Doubao was asked a second time without search. What happens to the others without it is not known.
+- DeepSeek, ChatGPT and Grok stopped at 21, 21 and 20 questions, and Gemini at 10.
 - ChatGPT, Grok and Gemini were used in temporary chats with no memory of the user. Doubao and DeepSeek
   were used in ordinary chats. Paid and free accounts are mixed.
 - Questions were in Chinese. Answers to questions in English may differ.
 - The sites change often. These answers show one day.
 - The questions were put by a script, and collecting stopped before every site had been asked all of
   them. Kimi and Meta AI were planned and have no answers.
-- One citation, to an industry standard of 2025, exists but could not be divided into sections, and is
-  left out of the rates. So is one row that held no citation.
+- One row of Doubao's, told not to search, held the word UNSURE and no citation. It is not counted.
 
 ## Files
 
@@ -81,4 +103,5 @@ To repeat step 4: `node scripts/evaluate_answers.mjs results.json`. It needs the
 | `answers/` | Every answer as it was received, with the time, mode and length of search shown by the site |
 | `results.json` | The finding on each citation, with the words of the provision |
 | `judgements.json` | The 40 propositions with a fault, and why |
+| `tables.mjs` | Works the two tables out again from the two files above. No network needed |
 | `questions.json`, `prompt.txt`, `protocol.md` | What was asked, and by what rules |

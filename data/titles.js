@@ -1,5 +1,6 @@
 // Made by scripts/build_titles.mjs from the Federal Register of Legislation (CC BY 4.0), 2027-01-02.
 // Names with their identifiers, to find a law quickly. The Register's own answer always decides.
+export const BUILT = "2027-01-02";
 export const ACTS = {"A New Tax System (Australian Business Number) Act 1999":"C2004A00467",
 "A New Tax System (Family Assistance and Related Measures) Act 2000":"C2004A00637",
 "A New Tax System (Family Assistance) (Administration) Act 1999":"C2004A00491",

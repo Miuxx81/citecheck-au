@@ -7,6 +7,7 @@ import { GROUPS, checkAll, jobsOf } from "../js/triage.js";
 import { CASES } from "./evaluation/cases.mjs";
 import { FINAL } from "./evaluation/final.mjs";
 import { UNSEEN } from "./evaluation/unseen.mjs";
+import { shared, table } from "../evaluation/tables.mjs";
 import { file, newDesk, setUp } from "./helpers.mjs";
 
 const LABELS = ["Directly supported", "Inferred", "No basis found", "Cannot verify"];
@@ -76,4 +77,18 @@ test("the sample essay on the first screen is what the checker finds", async () 
   assert.equal(report.verdict.code, "no_basis");
   assert.ok(report.input.citation.startsWith(cite.replace(/<[^>]+>/g, "")));
   assert.ok(report.verdict.reasons.join(" ").includes(`“${found}”`));
+});
+
+test("the report on AI answers gives the figures that its data gives", () => {
+  const report = file("evaluation/README.md");
+  for (const row of [...table(), ...table(shared)]) assert.ok(report.includes(row), row);
+  assert.deepEqual(shared, ["q04", "q05", "q06", "q07", "q09", "q10"]);
+});
+
+test("the page asks for all its code at once, and not file after file", () => {
+  const needed = new Set();
+  const follow = (path) => { for (const [, next] of file(path).matchAll(/^import [^;]*? from "([^"]+)"/gm)) { const at = new URL(next, `http://site/${path}`).pathname.slice(1); if (!needed.has(at)) { needed.add(at); follow(at); } } };
+  follow("js/app.js");
+  const asked = [...file("index.html").matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(([, path]) => path);
+  assert.deepEqual(asked.sort(), [...needed].sort());
 });
