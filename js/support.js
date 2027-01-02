@@ -2,7 +2,7 @@
 // reasoning, and it under-claims: what it is unsure of goes to a person.
 import { once } from "./once.js";
 import { follow } from "./follow.js";
-import { shared } from "./related.js";
+import { related, shared } from "./related.js";
 import { namesake, trail, units, wordFor } from "./statute.js";
 
 export const VERDICTS = {
@@ -245,15 +245,15 @@ export function assess(written, located, act) {
     // A general proposition has few of the provision's words, and can still be right. It has no
     // basis here when the provision and its headings are about something else, or when another
     // provision plainly says it.
-    const around = `${provisions.map((provision) => `${trail(provision).slice(0, -1).join(" ")} ${textOf(provision.lines)}`).join(" ")} ${located.heading || ""}`;
+    const around = { headings: `${trail(provisions[0]).slice(0, -1).join(" ")} ${located.heading || ""}`, text: provisions.map((provision) => textOf(provision.lines)).join(" ") };
     better = findElsewhere(act, { claim, terms, quotes: [], share, skip: located.lines });
     const why = explain({ ...path, order: false, left: [] }, marks);
     const other = provisions.length === 1 && namesake(act, provisions[0]);
-    if (other && shared(own, `${trail(other).join(" ")} ${textOf(other.lines)}`).length > shared(own, around).length) {
+    if (other && shared(own, `${trail(other).join(" ")} ${textOf(other.lines)}`) > shared(own, `${around.headings} ${around.text}`)) {
       const pin = `sch ${other.schedule} s ${other.number}`;
       better = [better.find((one) => one.pin.startsWith(pin)) || { strong: true, pin, heading: other.heading, exact: false, text: clip(other.lines.map((line) => `${line.label ? `${line.label} ` : ""}${line.text}`).join(" "), 420) }, ...better.filter((one) => !one.pin.startsWith(pin))].map((one, i) => (i ? one : { ...one, strong: true }));
     }
-    if (better.some((one) => one.strong) || !shared(own, around).length) find("no_basis", "different topic", "The provision has few words in common with the proposition.", ...why);
+    if (better.some((one) => one.strong) || !related(own, around)) find("no_basis", "different topic", "The provision has few words in common with the proposition.", ...why);
     else find("inferred", "few words in common", ...why);
   }
 
@@ -323,7 +323,7 @@ function findElsewhere(act, { claim, quotes, terms, share = 0, skip = [] }) {
   for (const item of found.sort(order).slice(0, 12)) if (follow(claim, rulesOf(item.rule.lines), item.rule.provision.heading).follows) item.score += 1;
   // strong: it says the same, or nearly all of a proposition of some length.
   const strong = ({ score }) => score > 1 || (terms.size >= 5 && score >= 0.75);
-  return found.sort(order).filter((item) => strong(item) || shared(claim, item.rule.provision.heading).length).slice(0, 3).map(({ rule, score }) => ({
+  return found.sort(order).filter((item) => strong(item) || shared(claim, item.rule.provision.heading)).slice(0, 3).map(({ rule, score }) => ({
     strong: strong({ score }),
     pin: pinOf(rule), heading: rule.provision.heading, exact: quotes.length > 0,
     text: clip(rule.lines.map((line) => `${line.label ? `${line.label} ` : ""}${line.text}`).join(" "), 420),

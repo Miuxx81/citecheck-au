@@ -12,14 +12,14 @@ const FAMILIES = [
   "unlawful illegal prohibited prohibit ban forbidden contravene contravention breach violate infringe", "judge tribunal magistrate courts",
   "mislead misleading deceive deceptive deception false dishonest honest honestly lie trick", "trader trade commerce commercial business seller supplier", "advertise advertising advertisement marketing promotion representation",
   "copy reproduce reproduction", "study research student education educational", "refuse reject deny decline withhold exempt exemption", "cancel revoke withdraw", "pay payment remuneration wage salary dividend",
-  "secret confidential private privacy personal", "harm damage injury loss hurt", "marry marriage spouse", "director officer executive", "shareholder member investor", "bankrupt bankruptcy insolvent insolvency",
+  "secret confidential private privacy", "harm damage injury loss hurt", "marry marriage spouse", "director officer executive", "shareholder member investor", "bankrupt bankruptcy insolvent insolvency",
   "emission emissions emitter greenhouse carbon climate", "discriminate discrimination unequal prejudice racist race racial", "old age elderly", "sue claim litigation litigant proceeding proceedings action dispute lawsuit",
   "appeal review reconsider challenge", "limit limited cap maximum restrict restricted restriction", "begin start commence commencement", "end cease expire expiry term last lasts duration forever",
   "fair fairly fairness just equitable unfair unfairly reasonable unreasonable harsh", "careful care careless diligence diligent negligence negligent", "loyalty loyal faith honesty",
-  "child children parent parenting parental", "tax taxed taxable taxation gst", "deduct deduction deductible expense outgoing", "income earnings revenue", "sale sales sell supply supplies goods", "document documents record records file",
+  "child children parent parenting parental", "tax taxed taxable taxation gst", "deduct deduction deductible expense outgoing", "income earnings revenue", "sale sales sell supply supplies", "document documents record records file",
   "ask request apply applicant application", "see inspect access obtain view", "land property estate", "indigenous aboriginal native torres", "brand mark logo", "similar identical resemble lookalike",
   "religion religious church faith-based", "override prevail inconsistent inconsistency conflict", "evidence proof prove proved admissible inadmissible admit", "hearsay previous", "purposive purpose object", "interpret interpretation construe construction meaning",
-  "hours overtime working work", "safe safety hazard danger", "insurer insurance insured policyholder policy", "visa migrant immigration non-citizen citizen lawful", "loan lend credit debt borrower lender", "contract agreement bargain",
+  "hours overtime", "safe safety hazard danger", "insurer insurance insured policyholder policy", "visa migrant immigration non-citizen citizen lawful", "loan lend credit debt borrower lender", "contract agreement bargain",
   "remove removal rid oust", "parody satire comedy comedian joke", "sexual sexually harass harassment", "efficient efficiently inexpensive cheap quick", "informal formal technicality bound", "slavery forced trafficking",
   "security interest collateral secured", "vote election ballot", "hate offend insult humiliate intimidate vilify", "bank financial finance lender", "design invention patent", "target goal aim", "plural singular",
 ].map((line) => line.split(" "));
@@ -33,12 +33,20 @@ const subjects = once((text) => {
   return new Set([...contentTerms(text).keys()].flatMap((term) => (family.has(term) ? [...family.get(term).map((i) => `#${i}`), term] : anywhere.has(term) ? [] : [term])));
 });
 
-/** :return: The subject words of a text, each as its family or its stem. */
-export const subjectsOf = (text) => { const { family, anywhere } = table(); return [...contentTerms(text).keys()].filter((term) => !anywhere.has(term) || family.has(term)).map((term) => [term, ...(family.get(term) || []).map((i) => `#${i}`)]); };
-export const has = (text, keys) => { const here = subjects(text); return keys.some((key) => here.has(key)); };
-
-/** :return: The words or families of words that both texts have, such as ["#0", "breach"]. */
+/** :return: How many of the words or families of words of a text another text has. */
 export function shared(claim, text) {
   const here = subjects(text);
-  return [...subjects(claim)].filter((one) => here.has(one));
+  return [...subjects(claim)].filter((one) => here.has(one)).length;
+}
+
+/**
+ * A general proposition and its provision meet in the headings, and in at least a third of the
+ * proposition's subject words. A provision on another matter shares a word or two by chance.
+ */
+export function related(claim, { headings, text }) {
+  const { family, anywhere } = table();
+  const words = [...contentTerms(claim).keys()].filter((term) => family.has(term) || !anywhere.has(term)).map((term) => [term, ...(family.get(term) || []).map((i) => `#${i}`)]);
+  const meets = (here) => words.filter((keys) => keys.some((key) => here.has(key))).length;
+  const near = meets(subjects(`${headings} ${text}`));
+  return (meets(subjects(headings)) > 0 && near * 3 >= words.length) || (near > 1 && near * 2 >= words.length);
 }
