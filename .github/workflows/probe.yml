@@ -10,13 +10,13 @@ jobs:
       max-parallel: 18
       matrix:
         model: ["llama3.1:8b", "qwen2.5:7b", "gemma3:4b", "granite4:micro"]
-        task: [0, 1, 2, 3, 4, 5, 6, 7]
+        task: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { ref: 64118b247574b22ab2622adeecc00d1da61121b2, path: site-a, fetch-depth: 0 }
+        with: { ref: ac06ab30baa9977adc3ad302ad2a41a766068829, path: site-a, fetch-depth: 0 }
       - uses: actions/checkout@v4
-        with: { ref: ac06ab30baa9977adc3ad302ad2a41a766068829, path: site-b }
+        with: { ref: cfe6aa4aa9f95facb9c5776eb09c9e1986b3d118, path: site-b }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-save playwright-core@1
