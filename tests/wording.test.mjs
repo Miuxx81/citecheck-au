@@ -25,8 +25,30 @@ test("a check without a proposition says that it is not a finding", async () => 
   assert.match(desk.rows()[0].Finding, /^No finding/);
 });
 
-test("the first screen says what is not checked", () => {
-  assert.match(file("index.html").split("<form")[0], /Cases and state or territory law are not checked/);
+test("the first screen says what is not checked, and what is needed", () => {
+  const page = file("index.html");
+  assert.match(page.split("<form")[0], /Cases and state or territory law are not checked\. No account or AI key needed\./);
+  assert.match(page, /Leave blank for today’s law\./);
+  assert.match(page, /<h2 id="example-title">Example check<\/h2>/);
+});
+
+test("an inferred finding says first that the citation exists, and never that the proposition is right", async () => {
+  const checker = setUp();
+  const leads = new Map();
+  for (const claim of ["It is unlawful for a person, in trade or commerce, to engage in conduct that is misleading or deceptive.", "A person must not engage in conduct that is misleading or deceptive.", "A person must not, in trade or commerce, engage in conduct that is misleading, deceptive or careless."]) {
+    const { verdict } = await checker.check("Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)", claim);
+    assert.equal(verdict.code, "inferred", claim);
+    leads.set(verdict.basis, verdict.meaning);
+  }
+  assert.deepEqual([...leads.keys()], ["own words", "words left out", "words added"]);
+  for (const lead of leads.values()) assert.match(lead, /^The citation exists\./);
+  assert.ok(!/not confirmed|sound|correct/i.test([...leads.values(), VERDICTS.inferred.meaning].join(" ")));
+});
+
+test("words that the proposition states in another way are not also called omitted", async () => {
+  const report = await setUp().check("Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)", "It is unlawful for a person, in trade or commerce, to engage in conduct that is misleading or deceptive.");
+  assert.deepEqual(report.verdict.reasons, ["Paraphrase: “unlawful” for “must not”."]);
+  assert.deepEqual(report.omitted, []);
 });
 
 test("the published test results match the test sets", () => {

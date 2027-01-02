@@ -17,6 +17,18 @@ const MEANING = {
   "state or territory law": "State and territory legislation is not checked.",
   "source unavailable": "The Register did not answer.",
 };
+// Under "Inferred", say first what was found. Never say that the proposition is right: most wrong
+// propositions in tests/evaluation come out as "Inferred" too.
+const INFERRED = {
+  "words added": "The citation exists. Your wording adds something the provision does not have: check that it is right.",
+  "order differs": "The citation exists. Your wording puts the same words in a different order: check that the meaning is the same.",
+  "words left out": "The citation exists. Your wording leaves something out: check whether it matters.",
+  "different force": "The citation exists. Your wording may change the force of the provision.",
+  "quotation only": "The quotation is exact. The words around it are your own: check that they mean the same as the provision.",
+  "limited elsewhere": "The citation exists and your wording matches. Another subsection qualifies it.",
+  "too broad": "The citation exists and your wording matches. Narrow the pinpoint.",
+  "no pinpoint": "The Act exists. Add a pinpoint to the provision you rely on.",
+};
 const FORMAT = "Format: Privacy Act 1988 (Cth) s 6(1), or Mabo v Queensland (No 2) (1992) 175 CLR 1.";
 const niceDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -54,7 +66,7 @@ export class Checker {
     const { code, basis, reasons, review } = result;
     report.form = checkForm(cite, report.source?.status === "found" ? { name: cite.constitution ? null : report.renamed ? `${cite.title} ${cite.year}` : report.source.name } : null);
     const flags = report.notices.filter((notice) => notice.review).map((notice) => notice.text);
-    const meaning = MEANING[basis] || (code === "no_basis" && report.text.length ? "The provision exists. It does not say this." : VERDICTS[code]?.meaning);
+    const meaning = (code === "inferred" && INFERRED[basis]) || MEANING[basis] || (code === "no_basis" && report.text.length ? "The provision exists. It does not say this." : VERDICTS[code]?.meaning);
     report.verdict = code
       ? { ...VERDICTS[code], meaning, basis, reasons, review: [...review, ...flags], needsReview: code !== "direct" || review.length + flags.length > 0 }
       : { code: "exists", label: "No finding: citation exists", meaning: "No proposition was given.", basis, reasons, review: flags, needsReview: flags.length > 0 };

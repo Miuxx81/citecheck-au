@@ -88,13 +88,14 @@ export class App {
     App.register.keeping = on;
     App.register.tidy(!on).catch(() => {});
     App.desk.moveTo(browserStore(on ? "localStorage" : "sessionStorage"));
-    $("#saved").textContent = on ? "Checks are saved in this browser only, with your propositions." : "Checks are not saved. They are cleared when this tab closes.";
+    $("#saved").textContent = on ? "Checks and their propositions are saved in this browser until you clear them." : "Checks are not saved. They are cleared when this tab closes.";
   }
 
   /** One view at a time, named in the address, so Back and links work. */
   static showView() {
     const view = VIEWS.find((name) => location.hash === `#${name}`) || "check";
     for (const name of VIEWS) $(`#${name}`).hidden = name !== view;
+    $(view === "record" ? "#desk-summary" : ".desk").after($("#storage"));
     for (const link of document.querySelectorAll("nav [data-view]")) link.toggleAttribute("aria-current", link.dataset.view === view);
   }
 
@@ -283,10 +284,10 @@ export class App {
 
   static decision(item) {
     const { decision, id, report } = item;
-    const ask = report.text.length > 0 && report.input.claim && button("Ask the AI readers", () => App.askReaders(id));
+    const ask = report.text.length > 0 && report.input.claim && el("p", { class: "line-up" }, button("Ask the AI readers", () => App.askReaders(id)), el("span", { class: "hint" }, "Optional. Needs your own AI key. Sends this check to that AI provider."));
     if (decision) {
       return [el("h3", {}, "Signed"), el("p", {}, el("strong", { class: "decided", "data-verdict": decision.verdict }, VERDICTS[decision.verdict].label), decision.note && ` ${decision.note}`), el("p", { class: "signature" }, decision.by, el("span", { class: "hint" }, niceDay(decision.at))),
-        el("p", { class: "line-up" }, button("Reopen", () => App.desk.decide(id, null)), ask)];
+        el("p", {}, button("Reopen", () => App.desk.decide(id, null))), ask];
     }
     const field = (name, label, control) => el("label", { class: name }, label, control);
     const status = el("p", { class: "warn", role: "status" });
@@ -305,7 +306,7 @@ export class App {
     field("by", "Initials", el("input", { type: "text", name: "by", maxlength: "60", autocomplete: "off", value: App.initials })),
     el("button", { type: "submit" }, "Sign"), status);
     const review = report.verdict.review.filter((text) => !report.notices.some((notice) => notice.text === text)).join(" ");
-    return [el("h3", {}, "Unsigned"), el("p", {}, `${review ? `${review} ` : ""}The final decision is yours.`), form, ask && el("p", {}, ask)];
+    return [el("h3", {}, "Unsigned"), el("p", {}, `${review ? `${review} ` : ""}The final decision is yours.`), form, ask];
   }
 
   static askReaders(id) {

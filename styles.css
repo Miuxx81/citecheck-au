@@ -49,7 +49,8 @@ textarea { resize: vertical; }
 label { font-weight: 600; }
 .line-up label { display: inline-flex; gap: 0.45rem; align-items: center; font-weight: 400; }
 #one-fields > label, #list-fields > label { display: block; margin: 0.8rem 0 0.25rem; }
-.foot { margin-top: 0.9rem; justify-content: space-between; }
+.foot { margin-top: 0.9rem; justify-content: space-between; align-items: start; }
+#as-at-hint { margin-top: 0.25rem; }
 #check-status:not(:empty) { margin-top: 0.6rem; }
 #samples { display: inline-flex; }
 #check-form > p:last-child { margin-top: 0.8rem; }
@@ -59,7 +60,14 @@ button:disabled { opacity: 0.5; }
 .primary { background: var(--navy); color: #fff; padding-inline: 2.25rem; }
 .primary:hover { background: #28466F; }
 .plain, .plain:hover { border: 0; background: none; padding: 0.1rem 0; font-weight: 400; }
-#example { display: grid; gap: 0.6rem; }
+/* The example is a note beside the form, not a sheet, so that nobody takes it for a result. */
+#example { display: grid; gap: 0.5rem; border: 1px dashed #B9AE97; border-radius: 4px; padding: 1.1rem 1.25rem; color: var(--quiet); }
+#example h2 { font-size: 1.0625rem; }
+#example .law { font-size: 1rem; color: var(--quiet); }
+#example .capsule { margin-left: auto; font-weight: 500; }
+#example blockquote { border-width: 2px; }
+#storage { margin-top: 1.25rem; padding: 0.6rem 0.9rem; border-left: 3px solid var(--gold); background: #F4EEE1; font-size: 0.875rem; }
+#storage .plain { margin-left: auto; }
 .capsule { color: var(--finding); border: 1px solid; border-radius: 99px; padding: 0.1rem 0.7rem; font-weight: 600; font-size: 0.8125rem; white-space: nowrap; }
 blockquote { border-left: 3px solid var(--gold); padding-left: 1rem; }
 

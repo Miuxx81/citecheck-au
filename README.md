@@ -15,7 +15,7 @@ Three optional AI agents give a second reading on the visitor's own key. It is a
 | Finding | Given when |
 | --- | --- |
 | Directly supported | The proposition follows the wording of the provision, in order. Nothing is added. No condition, exception, figure or "not" is omitted |
-| Inferred | Not confirmed. The provision is related, but the wording differs. Each difference is listed |
+| Inferred | The citation exists and the provision is related, but the proposition is in other words. A person must check that the meaning is the same. Each difference is listed |
 | No basis found | The law or pinpoint does not exist, a quotation or figure is missing, "must" is cited where the law says "may", or the provision concerns another matter |
 | Cannot verify | A case, state or territory law, a Bill, or a source that did not open |
 

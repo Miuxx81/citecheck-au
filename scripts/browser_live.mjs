@@ -9,9 +9,10 @@ const [address = "", folder = "pictures"] = process.argv.slice(2);
 const WANT = ["No basis found", "No basis found", "Directly supported"];
 const ACL = "Competition and Consumer Act 2010 (Cth) sch 2";
 const MISLEADING = "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.";
-// A right citation, an invented rule under a real section number, and an invented Act.
+// A right citation, a fair paraphrase, an invented rule under a real section number, and an invented Act.
 const TYPED = [
   [`${ACL} s 18(1)`, MISLEADING, "Directly supported", true],
+  [`${ACL} s 18(1)`, "It is unlawful for a person, in trade or commerce, to engage in conduct that is misleading or deceptive.", "Inferred", true],
   [`${ACL} s 99`, "A consumer may recover three times the amount of the loss or damage.", "No basis found", true],
   ["Artificial Intelligence (Safety) Act 2024 (Cth) s 5", "A developer must register a high-risk system.", "No basis found", false],
 ];

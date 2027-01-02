@@ -5,7 +5,7 @@ import { units, wordFor } from "./statute.js";
 
 export const VERDICTS = {
   direct: { code: "direct", label: "Directly supported", meaning: "The proposition follows the wording of the provision." },
-  inferred: { code: "inferred", label: "Inferred", meaning: "Not confirmed. The proposition departs from the wording of the provision." },
+  inferred: { code: "inferred", label: "Inferred", meaning: "The citation exists. The proposition is in your own words: check that it means the same as the provision." },
   no_basis: { code: "no_basis", label: "No basis found", meaning: "The law or pinpoint does not exist, or the provision does not say this." },
   unverifiable: { code: "unverifiable", label: "Cannot verify", meaning: "The source could not be read. No finding is made." },
 };
@@ -209,6 +209,7 @@ export function assess(written, located, act) {
   const groups = provisions.flatMap(({ number }) => rulesOf(lines.filter((line) => !line.section || line.section === number)));
   const path = follow(claim, groups, located.heading || "", quotes.length > 0);
   const marks = markUp(path, lines);
+  path.left = withoutCounterparts(path.left, marks);
   const share = overlap(terms, contentTerms(`${located.heading || ""} ${text}`), rare);
   const findings = [];
   const find = (verdict, basis, ...reasons) => findings.push({ verdict, basis, reasons });
@@ -227,11 +228,11 @@ export function assess(written, located, act) {
 
   if (quotes.length) {
     if (!lost.length) find("direct", "verbatim", quotes.length === 1 ? "The quotation is exact." : `All ${quotes.length} quotations are exact.`);
-    if (!lost.length && terms.size && !path.follows && !path.short) find("inferred", "quotation only", "The words around the quotation are not confirmed.", ...explain(path, marks));
+    if (!lost.length && terms.size && !path.follows && !path.short) find("inferred", "quotation only", "Only the quoted words are confirmed.", ...explain(path, marks));
   } else if (path.follows) find("direct", "close wording", "Follows the wording of the provision. No condition, exception or figure is omitted.");
   else if (share >= 0.4) {
     const why = explain(path, marks);
-    find("inferred", path.extra.length ? "words added" : path.order ? "order differs" : path.left.length ? "words left out" : "partial wording", ...(why.length || findings.length ? why : [terms.size >= 3 ? "Related provision. The proposition is not stated in these terms." : "The proposition is too short to compare."]));
+    find("inferred", marks.some((mark) => mark.kind === "none") ? "words added" : path.order ? "order differs" : path.left.length ? "words left out" : path.extra.length ? "own words" : "partial wording", ...(why.length || findings.length ? why : [terms.size >= 3 ? "Related provision. The proposition is not stated in these terms." : "The proposition is too short to compare."]));
   } else find("no_basis", "different topic", "The provision has few words in common with the proposition.", ...explain({ ...path, order: false, left: [] }, marks));
 
   // Another subsection in the same citation can cut this one down.
@@ -258,6 +259,17 @@ function markUp({ pairs, gaps }, lines) {
     marks.push(at ? { kind: "other", word, claim, line, law: [at.index, at.index + at[0].length] } : { kind: "none", claim });
   }
   return marks.sort((a, b) => a.claim[0] - b.claim[0]);
+}
+
+/** Take out of the omissions what the proposition says in another word: "prohibited" for "must not". */
+function withoutCounterparts(left, marks) {
+  const said = marks.filter((mark) => mark.kind === "other");
+  return left.flatMap((phrase) => {
+    const mark = said.find(({ line, law }) => { const at = line.text.indexOf(phrase); return at >= 0 && at <= law[0] && at + phrase.length >= law[1]; });
+    if (!mark) return [phrase];
+    const at = mark.line.text.indexOf(phrase);
+    return [phrase.slice(0, mark.law[0] - at), phrase.slice(mark.law[1] - at)].map((part) => part.replace(/^[\s,;:]+|[\s,;:]+$/g, "")).filter((part) => contentTerms(part).size);
+  });
 }
 
 /** The provisions closest to a proposition, when its citation gives nothing to compare it with. */
