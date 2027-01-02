@@ -105,9 +105,23 @@ test("an old name is found without the Register's slow search", async () => {
   const site = setUp();
   const listed = await site.check("Trade Practices Act 1974 (Cth) s 18", "");
   assert.match(listed.notices.map((notice) => notice.text).join(" "), /Formerly “Trade Practices Act 1974”, until 1 January 2011/);
+  // A name that the site's list does not have: renamed since the list was made.
+  site.register.today = () => "2028-01-01";
   const fresh = await site.register.findTitle("Lately Renamed Act 1991");
   assert.equal(fresh.title.name, "Newly Named Act 2026");
   assert.equal(site.fake.log.filter((address) => /\/versions\?/.test(address)).length, 0);
+});
+
+test("the version and its files are asked for at once, and a law's text takes one request", async () => {
+  const site = setUp();
+  await site.check("Privacy Act 1988 (Cth) s 26WK(2)", "");
+  const at = (part) => site.fake.log.findIndex((address) => address.includes(part));
+  assert.ok(at("/documents?") >= 0 && Math.abs(at("/documents?") - at("/versions/Find")) === 1, site.fake.log.join("\n"));
+  assert.equal(site.fake.log.length, 4);
+  // For a law on another date, the files follow the version.
+  const older = setUp();
+  await older.checker.check({ citation: "Privacy Act 1988 (Cth) s 26WK(2)", claim: "", asAt: "2026-12-20" });
+  assert.match(older.fake.log.find((address) => address.includes("/documents?")), /registerId eq/);
 });
 
 test("a law that never existed is settled by quick questions only", async () => {
@@ -115,6 +129,7 @@ test("a law that never existed is settled by quick questions only", async () => 
   const report = await site.check("Privacy Protection Act 1997 (Cth) s 12", "");
   assert.equal(report.verdict.code, "no_basis");
   assert.equal(site.fake.log.filter((address) => /\/versions\?/.test(address)).length, 0);
+  assert.deepEqual(site.fake.log.filter((address) => /\/titles\?/.test(address)).length, 1, "the list has every older name, so one question is enough");
 });
 
 test("each kind of source says what was checked: content, form only, or nothing", async () => {

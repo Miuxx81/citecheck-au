@@ -13,12 +13,10 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME || "/
 const press = (page, selector) => page.evaluate((selector) => new Promise((done) => {
   const began = performance.now();
   let first = 0;
-  let started = false;
   const look = () => {
     const busy = document.querySelector("#check-button").disabled;
-    started ||= busy;
     if (!first && document.querySelector("#result .row")) first = performance.now() - began;
-    if (started && !busy && first) done([first, performance.now() - began]); else setTimeout(look, 2);
+    if (!busy && first) done([first, performance.now() - began]); else if (performance.now() - began > 90000) done(null); else setTimeout(look, 2);
   };
   document.querySelector(selector).click();
   look();

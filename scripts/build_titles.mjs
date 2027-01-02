@@ -62,6 +62,7 @@ const list = (entries) => JSON.stringify(Object.fromEntries(Object.entries(entri
 mkdirSync("data", { recursive: true });
 writeFileSync("data/titles.js", `// Made by scripts/build_titles.mjs from the Federal Register of Legislation (CC BY 4.0), ${today}.
 // Names with their identifiers, to find a law quickly. The Register's own answer always decides.
+export const BUILT = "${today}";
 export const ACTS = ${list(inForce)};
 export const FORMER = ${list(names)};
 // Regulations and rules in force.

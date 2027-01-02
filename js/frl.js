@@ -7,6 +7,7 @@ export const API = "https://api.prod.legislation.gov.au/v1";
 export const SITE = "https://www.legislation.gov.au";
 const CONSTITUTION = "C2004Q00685";
 const NEWEST = 20;
+const SEASON = 92 * 86400000;
 const SELECT = "id,name,collection,status,isInForce,nameHistory";
 
 /** The Register did not answer, or answered in a way this page cannot read. */
@@ -18,13 +19,13 @@ const day = (stamp) => (stamp ? String(stamp).slice(0, 10) : null);
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 
 /** The names the site carries. They are a third of its weight, so they load when first needed. */
-const carried = () => (carried.once ||= import("../data/titles.js").then(({ ACTS, FORMER, RULES }) => {
+const carried = () => (carried.once ||= import("../data/titles.js").then(({ ACTS, BUILT, FORMER, RULES }) => {
   const ids = new Map([...Object.entries(FORMER), ...Object.entries(RULES), ...Object.entries(ACTS)].map(([name, id]) => [name.toLowerCase(), id]));
   const now = new Map(Object.entries(ACTS).map(([name, id]) => [id, name]));
   const all = [...Object.keys(ACTS), ...Object.keys(FORMER), ...Object.keys(RULES)];
   const search = new NameSearch(all);
-  return { whole: true, search, names: new ActNames(all, search), idOf: (name) => ids.get(name.toLowerCase()), nowOf: (name) => (FORMER[name] ? now.get(FORMER[name]) || null : null) };
-}).catch(() => ({ search: new NameSearch([]), names: new ActNames([]), idOf: () => null, nowOf: () => null })));
+  return { built: BUILT, search, names: new ActNames(all, search), idOf: (name) => ids.get(name.toLowerCase()), nowOf: (name) => (FORMER[name] ? now.get(FORMER[name]) || null : null) };
+}).catch(() => ({ built: "1901-01-01", search: new NameSearch([]), names: new ActNames([]), idOf: () => null, nowOf: () => null })));
 
 export class Register {
   /**
@@ -102,15 +103,16 @@ export class Register {
 
   /**
    * Ask the Register for a name, then for one that a law used to have. Its search of old names can
-   * take half a minute. The site's list has every name that an Act has had, so for an Act it has
-   * been looked in by now. Without the list, ask for the names of all the Acts of that year.
+   * take half a minute. The site's list has every name that an Act has had, and has been looked in
+   * by now. When the list is over three months old or did not load, ask for the names of all the Acts of
+   * that year as well, which takes three to thirteen seconds.
    */
   async search(name) {
     const titles = async (filter, top) => (await this.get(query("titles", { filter, select: SELECT, top })))?.value || [];
     const [best] = (await titles(`name eq ${quote(name)}`, 5)).sort((a, b) => rank(a) - rank(b));
     if (best) return best;
     if (/\bAct\b/.test(name)) {
-      const year = !(await carried()).whole && name.match(/\b(?:19|20)\d\d$/)?.[0];
+      const year = Date.parse(this.today()) - Date.parse((await carried()).built) > SEASON && name.match(/\b(?:19|20)\d\d$/)?.[0];
       return year ? (await titles(`collection eq 'Act' and year eq ${year}`, 500)).find((title) => title.nameHistory?.some((past) => same(past.name, name))) : null;
     }
     const old = await this.get(query("versions", { filter: `name eq ${quote(name)}`, orderby: "start desc", select: "titleId", top: 1 }));

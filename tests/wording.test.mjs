@@ -84,3 +84,11 @@ test("the report on AI answers gives the figures that its data gives", () => {
   for (const row of [...table(), ...table(shared)]) assert.ok(report.includes(row), row);
   assert.deepEqual(shared, ["q04", "q05", "q06", "q07", "q09", "q10"]);
 });
+
+test("the page asks for all its code at once, and not file after file", () => {
+  const needed = new Set();
+  const follow = (path) => { for (const [, next] of file(path).matchAll(/^import [^;]*? from "([^"]+)"/gm)) { const at = new URL(next, `http://site/${path}`).pathname.slice(1); if (!needed.has(at)) { needed.add(at); follow(at); } } };
+  follow("js/app.js");
+  const asked = [...file("index.html").matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(([, path]) => path);
+  assert.deepEqual(asked.sort(), [...needed].sort());
+});
