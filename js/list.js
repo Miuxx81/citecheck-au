@@ -5,6 +5,14 @@ import { button, copies, el, ending, link, written } from "./dom.js";
 const STATUS = [["checked", "Content checked"], ["format", "Format only"], ["cannot", "Cannot verify"]];
 const fixesOf = ({ form }) => form.issues.filter((issue) => issue.level === "fix");
 const has = (report) => report.form.runs?.length > 0;
+const bare = (text) => text.replace(/\*/g, "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[\s.]+$/, "").trim();
+/** What stands above a citation: whether it was put right, was right, or needs the writer. */
+export const formLabel = ({ form, input }) => {
+  if (!form.runs?.length) return null;
+  const count = form.issues.filter((issue) => issue.level === "fix").length;
+  const text = !count ? "AGLC4 form, correct as entered" : bare(form.corrected) === bare(input.citation) ? "AGLC4 form, still to correct" : `Corrected to AGLC4, ${count} ${count === 1 ? "change" : "changes"}`;
+  return el("p", { class: "exhibit" }, text);
+};
 
 /** Every corrected footnote, with its number. A source that could not be read stays as it was entered. */
 function footnotes(reports) {
@@ -46,8 +54,9 @@ export function entry(report, details) {
   const notes = form.issues.filter((issue) => issue.level !== "fix");
   return el("article", { class: "entry", "data-content": content.status, "data-kind": category.id, tabindex: "-1", "aria-label": `Footnote ${footnote}: ${category.label}` },
     el("header", { class: "line-up" }, el("span", { class: "number" }, footnote), el("strong", {}, category.label), category.rule && el("span", { class: "hint" }, `AGLC4 r ${category.rule}`), el("span", { class: "capsule" }, content.label)),
+    formLabel(report),
     has(report) ? el("p", { class: "law" }, written(form.runs), ending(form.runs), " ", copies(() => [[written(form.runs), ending(form.runs)]])) : el("p", { class: "law" }, input.citation),
-    has(report) && el("p", { class: "hint" }, fixes.length ? `Entered as: ${input.citation}` : "Form correct as entered."),
+    fixes.length > 0 && el("p", { class: "hint" }, `Entered as: ${input.citation}`),
     (fixes.length > 0 || notes.length > 0) && el("ul", {}, fixes.map((issue) => rule(issue)), notes.map((issue) => rule(issue, "Check: "))),
     el("p", {}, repeats?.label && `Refers to ${repeats.label}. `, content.status === "checked" ? verdict.reasons.join(" ") : verdict.basis === "not classified" ? verdict.reasons.join(" ") : `${content.status === "format" ? "Content not checked" : content.label}. ${content.why}`, " ",
       [link(place?.officialUrl || source?.url, "Federal Register of Legislation"), ...links.map((other) => link(other.url, other.label))].filter(Boolean).map((a) => [a, " "])),

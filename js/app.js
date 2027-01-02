@@ -7,7 +7,7 @@ import { button, copies, el, ending, link, withItalics, written } from "./dom.js
 import { readEpub } from "./epub.js";
 import { readFootnotes, resolve } from "./footnotes.js";
 import { Register } from "./frl.js";
-import { entry, summary } from "./list.js";
+import { entry, formLabel, summary } from "./list.js";
 import { parseAct } from "./statute.js";
 import { suggestActs } from "./suggest.js";
 import { VERDICTS, indexOf } from "./support.js";
@@ -288,15 +288,18 @@ export class App {
     };
     const cite = () => (form.runs?.length ? [written(form.runs), ending(form.runs)] : [input.citation, "."]);
     const fixes = form.issues.filter((issue) => issue.level === "fix");
+    const closer = elsewhere.map((found) => App.closer(found, item.report));
     return el("article", { class: "finding sheet", "data-verdict": verdict.code, "aria-label": `${number}: ${verdict.label}` },
-      el("header", { class: "line-up" }, el("span", { class: "number" }, `[${number}]`), scale(verdict.code), el("h2", { class: "stamp" }, verdict.label)),
+      el("header", { class: "line-up" }, el("span", { class: "number" }, `[${number}]`), VERDICTS[verdict.code] && scale(verdict.code), el("h2", { class: "stamp" }, verdict.label)),
       el("p", { class: "because" }, first),
       el("div", { class: "matter" },
         input.claim && el("p", { class: "law proposition" }, marked(input.claim, inClaim), el("sup", {}, number)),
-        el("p", { class: "law footnote" }, input.claim && el("sup", {}, number), " ", cite(), " ", form.runs?.length > 0 && copies(() => [cite()])),
+        el("div", { class: "footnote" }, formLabel(item.report), el("p", { class: "law" }, input.claim && el("sup", {}, number), " ", cite(), " ", form.runs?.length > 0 && copies(() => [cite()]))),
         App.choices(item.report),
+        // When the citation is wrong, the provision that may be meant comes before the one cited.
+        verdict.code === "no_basis" && closer,
         text.length > 0 && App.exhibit(item.report, inLaw),
-        elsewhere.map((found) => App.closer(found, item.report)),
+        verdict.code !== "no_basis" && closer,
         el("p", { class: "hint provenance" }, source?.registerId ? [`Federal Register of Legislation, ${source.registerId}, in force from ${niceDay(source.start)}. `] : content?.status === "checked" ? "Federal Register of Legislation. " : "", `Checked ${new Date(checkedAt).toLocaleString("en-AU", { dateStyle: "long", timeStyle: "short" })}. `,
           [link(place?.officialUrl, "Provision (official text)"), link(source?.url, "Act on the Register"), ...links.map((other) => link(other.url, other.label))].filter(Boolean).map((a) => [a, " "]))),
       el("aside", { "aria-label": "Notes" },
@@ -309,7 +312,8 @@ export class App {
       item.readings.length > 0 && el("div", { class: "readings" }, el("h3", {}, "Read by AI (advisory)"), item.readings.map((reading) => [
         el("p", {}, el("strong", {}, `${reading.reader}: ${VERDICTS[reading.verdict].label}`), reading.verdict !== verdict.code && " (differs from the finding)"),
         reading.quote && el("p", { class: "law" }, `“${reading.quote}”`), el("p", {}, reading.reason)])),
-      el("div", { class: "sign" }, App.decision(item)));
+      // With no finding there is nothing to sign.
+      (VERDICTS[verdict.code] || item.decision) && el("div", { class: "sign" }, App.decision(item)));
   }
 
   static lawLine({ kind, label, text, path, opening }, ranges) {
@@ -318,7 +322,7 @@ export class App {
 
   static closer({ pin, heading, text, exact }, { input, form, repeats }) {
     const law = (repeats?.stands || form.core || "").replace(/\*/g, "").match(/^.*?\(Cth\)|^(?:Australian |Commonwealth )?Constitution/)?.[0];
-    return el("figure", {}, el("figcaption", {}, el("span", { class: "exhibit" }, exact ? "Quotation found at" : "Closer provision"), el("strong", {}, `${pin} ${heading}`)), el("blockquote", { class: "law" }, text),
+    return el("figure", { class: "closer" }, el("figcaption", {}, el("span", { class: "exhibit" }, exact ? "Quotation found at" : "Closer provision"), el("strong", {}, `${pin} ${heading}`)), el("blockquote", { class: "law" }, text),
       law && button(`Check ${pin}`, () => { App.fill({ claim: input.claim, citation: `${law} ${pin}`, asAt: input.asAt }); App.submit(); }));
   }
 
@@ -348,7 +352,7 @@ export class App {
     field("by", "Initials", el("input", { type: "text", name: "by", maxlength: "60", autocomplete: "off", value: App.initials })),
     el("button", { type: "submit" }, "Sign"), status);
     const review = report.verdict.review.filter((text) => !report.notices.some((notice) => notice.text === text)).join(" ");
-    return [el("h3", {}, "Unsigned"), el("p", {}, `${review ? `${review} ` : ""}The final decision is yours.`), form, ask];
+    return [el("h3", {}, "Your decision (optional)"), el("p", {}, `${review ? `${review} ` : ""}The check is complete. The final decision is yours: sign to put it on the record.`), form, ask];
   }
 
   static askReaders(id) {
@@ -369,10 +373,10 @@ export class App {
     $("#nav-count").textContent = total ? `(${total})` : "";
     $("#desk-tools").hidden = $("#clear-desk").hidden = !total;
     const days = new Map();
-    for (const item of App.desk.items) if (filter === "all" || Boolean(item.decision) === (filter === "decided")) days.set(niceDay(item.report.checkedAt), [...(days.get(niceDay(item.report.checkedAt)) || []), item]);
+    for (const item of App.desk.items) if (filter === "all" || (filter === "decided" ? item.decision : !item.decision && VERDICTS[item.report.verdict.code])) days.set(niceDay(item.report.checkedAt), [...(days.get(niceDay(item.report.checkedAt)) || []), item]);
     $("#desk-list").replaceChildren(...[...days].map(([day, items]) => el("div", { class: "sheet" }, el("h2", {}, day), el("ol", {}, items.map(({ id, report: { verdict, input }, decision }) => el("li", { "data-verdict": verdict.code },
       el("button", { class: "open", type: "button", onclick: () => App.reopen(id) },
-        el("span", { class: "number" }, `[${id.slice(1)}]`), el("span", { class: "law" }, input.citation), el("span", { class: "capsule" }, verdict.label), el("span", { class: "state" }, decision ? `${VERDICTS[decision.verdict].label}, ${decision.by}` : "Unsigned"), input.claim && el("span", { class: "hint" }, input.claim)),
+        el("span", { class: "number" }, `[${id.slice(1)}]`), el("span", { class: "law" }, input.citation), el("span", { class: "capsule" }, verdict.label), el("span", { class: "state" }, decision ? `${VERDICTS[decision.verdict].label}, ${decision.by}` : VERDICTS[verdict.code] ? "Unsigned" : ""), input.claim && el("span", { class: "hint" }, input.claim)),
       button("Remove", () => App.desk.remove(id), { class: "plain", "aria-label": `Remove ${input.citation}` })))))));
   }
 

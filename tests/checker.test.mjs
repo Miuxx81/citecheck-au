@@ -142,3 +142,8 @@ test("a misspelt Act is not checked in place of the right one: the right one is 
   assert.equal(report.suggestions[0], "Privacy Act 1988 (Cth) s 6(1)");
   assert.equal((await desk.checker.check({ citation: "CCA s 45", claim: "" })).suggestions[0], "Competition and Consumer Act 2010 (Cth) s 45");
 });
+
+test("a wrong section is answered in the first line: what it is about, and where the words may be", async () => {
+  const { verdict } = await setUp().check("Competition and Consumer Act 2010 (Cth) s 18", "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.");
+  assert.equal(verdict.meaning, "Section 18 concerns another matter, “Meetings of Commission”. Closer provision: sch 2 s 18(1), “Misleading or deceptive conduct”.");
+});

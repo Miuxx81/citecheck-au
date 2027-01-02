@@ -5,7 +5,7 @@ import { COUNTRIES, NEWSPAPERS, NEWSPAPER_SHORT, SERIES, SOCIAL, TREATY_SERIES, 
 /** id: [label, AGLC4 rule, pattern]. The patterns are this site's own wording of the order of parts. */
 export const CATEGORIES = {
   reported: ["Reported case", "2.2", "*Case Name* (Year) Volume Series Page, Pinpoint"],
-  unreported: ["Unreported case", "2.3", "*Case Name* [Year] Court Number, [Paragraph]"],
+  unreported: ["Case (neutral citation or unreported)", "2.3", "*Case Name* [Year] Court Number, [Paragraph]"],
   transcript: ["Court transcript", "2.7", "Transcript of Proceedings, *Case Name* (Court, Proceeding Number, Judge, Full Date) Pinpoint"],
   act: ["Act (Commonwealth)", "3.1", "*Title Year* (Cth) s 1"],
   stateAct: ["Act (State or Territory)", "3.1", "*Title Year* (Vic) s 1"],

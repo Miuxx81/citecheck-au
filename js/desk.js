@@ -90,7 +90,7 @@ export class Desk {
 
   /** True while a check waits for a person. */
   needsReview({ decision, report: { verdict }, readings }) {
-    return !decision && (verdict.needsReview || readings.some((reading) => reading.verdict !== verdict.code));
+    return !decision && Boolean(VERDICTS[verdict.code]) && (verdict.needsReview || readings.some((reading) => reading.verdict !== verdict.code));
   }
 
   counts() {
@@ -108,7 +108,7 @@ export class Desk {
         Source: source?.registerId ? `${source.name}, compilation ${source.compilation}, in force from ${source.start} (${source.registerId}). Federal Register of Legislation, CC BY 4.0.` : source?.name || "",
         Link: location?.officialUrl || source?.url || links[0]?.url || "", Notices: notices.map((notice) => notice.text).join(" "),
         "AI readings": readings.map((reading) => `${reading.reader}: ${VERDICTS[reading.verdict].label}. ${reading.reason}`).join(" "),
-        Decision: decision ? VERDICTS[decision.verdict].label : "Unsigned",
+        Decision: decision ? VERDICTS[decision.verdict].label : VERDICTS[verdict.code] ? "Unsigned" : "",
         "Decided by": decision ? `${decision.by}, ${decision.at.slice(0, 10)}` : "", Note: decision?.note || "", "Checked at": checkedAt,
       };
     });

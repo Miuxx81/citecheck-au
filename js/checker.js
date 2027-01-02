@@ -85,7 +85,10 @@ export class Checker {
     report.form = source?.link || (source && !known) ? { ...source.form } : checkForm(typed, known);
     if (source && !source.link && known) report.form.issues.push(...source.form.issues.filter((issue) => issue.rule.startsWith("1.") && !report.form.issues.some((one) => one.message === issue.message)));
     const flags = report.notices.filter((notice) => notice.review).map((notice) => notice.text);
-    const meaning = (code === "inferred" && INFERRED[basis]) || MEANING[basis] || (code === "no_basis" && report.text.length ? "The provision exists. It does not say this." : VERDICTS[code]?.meaning);
+    // Name what the cited provision is about, and where the words may really be.
+    const near = report.elsewhere[0];
+    const other = basis === "different topic" && report.location.trail?.length && `${report.location.trail.at(-1).replace(/^([^:]+): (.+)$/, "$1 concerns another matter, “$2”.")}${near ? ` Closer provision: ${near.pin}, “${near.heading}”.` : ""}`;
+    const meaning = other || (code === "inferred" && INFERRED[basis]) || MEANING[basis] || (code === "no_basis" && report.text.length ? "The provision exists. It does not say this." : VERDICTS[code]?.meaning);
     report.verdict = code
       ? { ...VERDICTS[code], meaning, basis, reasons, review: [...review, ...flags], needsReview: code !== "direct" || review.length + flags.length > 0 }
       : { code: "exists", label: FORM_ONLY.has(basis) ? "No finding: format only" : "No finding: citation exists", meaning: FORM_ONLY.has(basis) ? `Content not checked. ${MEANING[basis]}` : "No proposition was given.", basis, reasons, review: flags, needsReview: flags.length > 0 };

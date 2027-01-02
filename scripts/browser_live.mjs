@@ -60,7 +60,7 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]
     await page.click("#check-button");
     await finish(page);
     const sheet = await page.locator("#result .finding").first().evaluate((one) => ({
-      stamp: one.querySelector(".stamp")?.textContent, scale: [...one.querySelectorAll(".scale li")].map((item) => item.textContent).join("/"), exhibit: one.querySelector("figure blockquote")?.textContent.length || 0,
+      stamp: one.querySelector(".stamp")?.textContent, scale: [...one.querySelectorAll(".scale li")].map((item) => item.textContent).join("/"), exhibit: one.querySelector("figure:not(.closer) blockquote")?.textContent.length || 0,
       same: one.querySelectorAll(".proposition mark.same").length, none: one.querySelectorAll(".proposition mark.none").length, footnote: one.querySelector(".footnote i")?.textContent, notes: one.querySelector("aside")?.children.length || 0, sign: Boolean(one.querySelector(".sign form")), because: one.querySelector(".because")?.textContent,
     }));
     say(sheet.stamp === want && sheet.scale === "Directly supported/Inferred/No basis found/Cannot verify", `${name}: ${citation} → ${sheet.stamp}. ${sheet.because}`);
@@ -81,8 +81,8 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]
   await page.click("#check-button");
   await finish(page);
   const three = await page.locator("#result .finding").evaluateAll((all) => all.map((one) => ({
-    number: one.querySelector(".number").textContent, finding: one.querySelector(".stamp").textContent, citation: one.querySelector(".footnote").textContent.replace("Copy", "").trim(), provision: one.querySelector("figure blockquote")?.textContent.slice(0, 90) || "",
-    closer: one.querySelectorAll("figure strong")[1]?.textContent || "", links: [...one.querySelectorAll(".provenance a")].map((link) => link.href),
+    number: one.querySelector(".number").textContent, finding: one.querySelector(".stamp").textContent, citation: one.querySelector(".footnote .law").textContent.replace("Copy", "").trim(), provision: one.querySelector("figure:not(.closer) blockquote")?.textContent.slice(0, 90) || "",
+    closer: one.querySelector(".closer strong")?.textContent || "", links: [...one.querySelectorAll(".provenance a")].map((link) => link.href),
   })));
   for (const one of three) console.log(JSON.stringify(one));
   say(three.map((one) => one.finding).join("; ") === "Directly supported; No basis found; No basis found", `${name}: three footnotes → ${three.map((one) => one.finding).join("; ")}`);
