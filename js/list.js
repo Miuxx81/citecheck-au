@@ -68,6 +68,7 @@ export function summary(reports, remarks, { filter, onFilter, exportCsv, text })
     needs.length > 0 && el("div", { class: "chips", role: "group", "aria-label": "Show by what to do" }, needs.map(([key, label]) => chip("need", key, label))),
     kinds.length > 1 && el("div", { class: "chips", role: "group", "aria-label": "Show by kind of source" }, kinds.map((id) => chip("kind", id, CATEGORIES[id][0]))),
     remarks.map((remark) => el("p", { class: "hint" }, remark)),
+    text && el("p", { class: "hint" }, "Compare this list with your text. In an unusual layout a citation can be missed."),
     el("p", { class: "hint" }, "Form is checked for every citation. Content is checked for Commonwealth legislation only: whether a case, a State or foreign law, or a secondary source exists, and what it says, is not checked."),
     el("div", { class: "line-up" }, copies(() => corrected(shown), text ? "Copy corrected citations" : "Copy corrected footnotes"), button("Export CSV", exportCsv),
       el("details", { class: "table" }, el("summary", {}, "Count by kind and content check"),
