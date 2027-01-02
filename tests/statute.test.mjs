@@ -72,3 +72,13 @@ test("a Cyrillic letter in a label is read as the Latin one it looks like", () =
   const act = parseAct([{ path: "a", html: '<p class="ActHead5">34B  Papers</p><p class="subsection">(1) A reference to:</p><p class="paragraph">(\u0430) presentation; or</p><p class="paragraph">(b) tabling;</p>' }]);
   assert.deepEqual(act.provisions[0].lines.map((line) => line.path.join(".")), ["1", "1.a", "1.b"]);
 });
+
+test("the words that close a paragraph, and “unless” above it, stay with it", () => {
+  const html = ["ActHead5|18  Messages must have an unsubscribe facility", "subsection|(1) A person must not send a message that:", "paragraph|(a) has an Australian link;", "subsection2|unless:", "paragraph|(c) the message includes a statement; and", "paragraph|(e) the address can receive:", "paragraphsub|(i) the recipient’s message; and", "paragraphsub|(ii) similar messages;", "subsection2|at all times during a period of at least 30 days; and", "paragraph|(f) the address is lawful."]
+    .map((line) => line.split("|")).map(([cls, text]) => `<p class="${cls}">${text}</p>`).join("");
+  const act = parseAct([{ path: "x", html }]);
+  const at = (subs, to) => locate(act, { unit: "s", number: "18", subs, to: to && { number: null, subs: to }, within: {} }).lines.map((line) => line.text).join(" ");
+  assert.match(at(["1", "e"]), /^A person must not send a message that: unless: the address can receive: .* similar messages; at all times during a period of at least 30 days; and$/);
+  assert.match(at(["1", "c"], ["e"]), /^A person must not .* unless: the message includes .* 30 days; and$/);
+  assert.ok(!/30 days|unless/.test(at(["1", "a"])), "and with no other");
+});

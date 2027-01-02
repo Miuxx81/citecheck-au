@@ -97,7 +97,18 @@ function finish(provisions, listed) {
   // Sections 1 to 9 before Chapter I of the Constitution are covering clauses, not sections.
   const first = provisions.findIndex((p) => p.at.Chapter?.number === "I" && p.at.Part?.number === "I");
   if (first > 0 && first <= 10 && provisions[first].number === "1" && provisions[first - 1].number === "9") provisions.slice(0, first).forEach((p) => { p.covering = true; });
+  for (const { lines } of provisions) closeParagraphs(lines);
   return { provisions, listed };
+}
+
+/** "(e) … receiving: (i) …; (ii) …; at all times during 30 days; and (f) …": the words before (f) close (e), whatever their style. */
+function closeParagraphs(lines) {
+  for (let i = 1; i < lines.length - 1; i += 1) {
+    const [before, line, after] = [lines[i - 1], lines[i], lines[i + 1]];
+    if (line.label || line.kind !== "text" || !after.label || /^[A-Z]|:$/.test(line.text) || before.kind !== "text") continue;
+    const depth = after.path.length;
+    if (line.path.length < depth && before.path.length > depth && after.path.slice(0, -1).every((part, j) => part === before.path[j])) line.path = before.path.slice(0, depth);
+  }
 }
 
 /** Read one paragraph. state holds the open subsection, paragraph and definition. */
@@ -131,6 +142,8 @@ function readLine(cls, text, term, state) {
   return line("text");
 }
 
+// "A person must not send a message that: (a) …; unless: (c) …" says the opposite without "unless".
+const LINKS = /^(?:unless|except|but|if|and|or|other than)\b[^.;]{0,60}:$/i;
 const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 const clean = (text) => text.toLowerCase().replace(/[‘’'“”"]/g, "").trim();
 // "(i)" the roman numeral and "(I)" are different levels, so letters must match exactly.
@@ -188,7 +201,7 @@ export function locate(act, pin, definition) {
     return { ...found, status: "no_subprovision", lines, subsections: [...new Set(lines.filter((line) => line.path.length > depth && startsWith(line.path, subs.slice(0, depth))).map((line) => line.path[depth]))].slice(0, 30) };
   }
   // Keep the opening words a paragraph depends on, such as "The entity must:".
-  const opening = lines.slice(0, lines.indexOf(exact[0])).filter((line) => line.kind === "text" && line.path.length < subs.length && startsWith(subs, line.path) && (line.label || !/^\d/.test(subs[0])));
+  const opening = lines.slice(0, lines.indexOf(exact[0])).filter((line) => line.kind === "text" && line.path.length < subs.length && startsWith(subs, line.path) && (line.label || !/^\d/.test(subs[0]) || LINKS.test(line.text)));
   return { ...found, lines: [...opening.map((line) => ({ ...line, opening: true })), ...exact] };
 }
 
