@@ -124,6 +124,16 @@ test("the version and its files are asked for at once, and a law's text takes on
   assert.match(older.fake.log.find((address) => address.includes("/documents?")), /registerId eq/);
 });
 
+test("a small question with no answer after three seconds is asked once more, and no others", async () => {
+  const site = setUp();
+  const fast = site.fake.fetch;
+  let stuck = 0;
+  site.register.fetcher = (url, options) => { if (/titles\?/.test(String(url)) && !stuck) { stuck += 1; return new Promise(() => {}); } return fast(url, options); };
+  const report = await site.check("Privacy Protection Act 1997 (Cth) s 12", "");
+  assert.equal(report.verdict.basis, "title not found");
+  assert.equal(stuck, 1);
+});
+
 test("a law that never existed is settled by quick questions only", async () => {
   const site = setUp();
   const report = await site.check("Privacy Protection Act 1997 (Cth) s 12", "");

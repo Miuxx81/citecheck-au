@@ -45,7 +45,7 @@ export function summary(reports, { filter, total, text, remarks, onFilter, onRet
 }
 
 /** One place for each finding. What needs nothing is closed. */
-export const groups = () => GROUPS.map(({ id, title }) => el("details", { class: "group", "data-group": id, "data-verdict": id, open: !/direct|exists/.test(id), hidden: true },
+export const groups = () => GROUPS.map(({ id, title }) => el("details", { class: "group", "data-group": id, "data-verdict": id, open: id !== "direct", hidden: true },
   el("summary", { class: "side" }, el("h2", {}, title), el("span", { class: "count" })), el("div", { class: "rows" })));
 
 /** Set marks in a text. ranges are {at: [from, to], kind}. */
@@ -80,6 +80,10 @@ export function row(item, on, { open = false, number = item.report.place || "" }
     body);
 }
 
+// Notes that only list what the marks in the text show. They stay in the report and the CSV file, and
+// for an inferred finding, where the reader has to weigh each difference.
+const SHOWN = /^(?:Not in the provision|The provision has few words|Paraphrase|Same words|Omitted)/;
+
 /** The evidence, as a list of named parts. */
 function evidence(item, marking, said, on) {
   const { report } = item;
@@ -113,7 +117,7 @@ function evidence(item, marking, said, on) {
       !fixes.length ? hint("Correct as entered.") : [el("p", { class: "hint" }, `${plain(form.corrected) === plain(input.citation) ? "Still to correct" : "Entered as"}: ${input.citation}`), fixes.map((issue) => el("p", {}, issue.message, hint(` r ${issue.rule}`)))]);
   }
   part("Notes", [...(verdict.meaning === said ? verdict.reasons : verdict.reasons.slice(1)), ...form.issues.filter((issue) => issue.level !== "fix").map((issue) => `${issue.message} (AGLC4 r ${issue.rule})`), ...notices.map((notice) => notice.text), repeats?.label && `Refers to ${repeats.label}.`, content.status === "format" && content.why]
-    .filter((note, i, all) => note && note !== said && !/^Similar titles/.test(note) && !(verdict.basis === "different topic" && /^(?:Not in the provision|The provision has few words)/.test(note)) && all.indexOf(note) === i).map((note) => el("p", {}, note)));
+    .filter((note, i, all) => note && note !== said && !/^Similar titles/.test(note) && !(verdict.code === "no_basis" && SHOWN.test(note)) && all.indexOf(note) === i).map((note) => el("p", {}, note)));
   part("Source", el("p", {}, category && `${category.label}. `, source?.registerId && `Federal Register of Legislation, ${source.registerId}, in force from ${niceDay(source.start)}. `, [link(place?.officialUrl, "Provision"), link(source?.url, "Act"), ...links.map((other) => link(other.url, other.label))].filter(Boolean).map((a) => [a, " "])));
   part("Read by AI", item.readings.map((reading) => [el("p", {}, el("b", {}, `${reading.reader}: ${VERDICTS[reading.verdict].label}`), reading.verdict !== verdict.code && " (differs from the finding)", ` ${reading.reason}`), reading.quote && el("p", { class: "law" }, `“${reading.quote}”`)]));
   part("Your decision", decision(item, on));

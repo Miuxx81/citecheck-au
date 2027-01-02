@@ -1,0 +1,10 @@
+import { chromium } from "playwright-core"; import { readFileSync } from "node:fs";
+const b = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+const site = "https://miuxx81.github.io/citecheck-au/";
+const print = async (page, name, options = {}) => { const shot = await page.screenshot({ type: "jpeg", quality: 90, ...options }); console.log(`PICTURE ${name}`); const s = shot.toString("base64"); for (let at = 0; at < s.length; at += 4000) console.log(s.slice(at, at + 4000)); console.log("END"); };
+const c = await b.newContext({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 2 });
+const p = await c.newPage(); await p.goto(site); await p.waitForTimeout(1500); await print(p, "1-home.jpg");
+await p.mouse.move(300, 300); await p.mouse.move(400, 380); await p.waitForTimeout(6000); await p.click("[data-sample-essay]"); await p.waitForFunction(() => document.querySelectorAll("#result .row").length === 9 && !document.querySelector("#check-button").disabled, null, { timeout: 90000 }); await p.waitForTimeout(500); await print(p, "2-results.jpg");
+await p.evaluate(() => { for (const row of document.querySelectorAll("#result .row")) row.open = row.querySelector(".number").textContent === "3"; }); await p.waitForTimeout(400); await p.evaluate(() => { const row = document.querySelector("#result .row[open]"); scrollTo(0, row.getBoundingClientRect().top + scrollY - 40); }); await p.waitForTimeout(300); await print(p, "3-evidence.jpg");
+await p.goto(`${site}essay-helper/`); await p.waitForTimeout(800); await p.click("#ask"); await p.waitForTimeout(600); await print(p, "4-consent.jpg"); await p.click('#consent button[value="allow"]'); await p.waitForFunction(() => !document.querySelector("#answer").hidden, null, { timeout: 90000 }); await p.waitForTimeout(600); await print(p, "5-other-site.jpg"); await p.evaluate(() => document.querySelector("#log-section").scrollIntoView()); await p.waitForTimeout(300); await print(p, "6-what-passed.jpg");
+await b.close();

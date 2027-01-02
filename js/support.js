@@ -298,16 +298,16 @@ function markUp({ pairs, gaps }, lines) {
   const marks = pairs.map(({ claim, line, law }) => ({ kind: "same", claim, line, law }));
   for (const { word, claim } of gaps) {
     const force = [FORBIDS, OBLIGES, PERMITS].find((pattern) => pattern.test(word));
-    const line = force && lines.find((one) => force.test(one.text));
+    const line = force && lines.find((one) => one.kind !== "note" && force.test(one.text));
     const at = line?.text.match(force);
-    marks.push(at ? { kind: "other", word, claim, line, law: [at.index, at.index + at[0].length] } : { kind: "none", claim });
+    marks.push(at ? { kind: at[0].toLowerCase() === word.toLowerCase() ? "same" : "other", word, claim, line, law: [at.index, at.index + at[0].length] } : { kind: "none", claim });
   }
   return marks.sort((a, b) => a.claim[0] - b.claim[0]);
 }
 
 /** Take out of the omissions what the proposition says in another word: "prohibited" for "must not". */
 function withoutCounterparts(left, marks) {
-  const said = marks.filter((mark) => mark.kind === "other");
+  const said = marks.filter((mark) => mark.word && mark.line);
   return left.flatMap((phrase) => {
     const mark = said.find(({ line, law }) => { const at = line.text.indexOf(phrase); return at >= 0 && at <= law[0] && at + phrase.length >= law[1]; });
     if (!mark) return [phrase];

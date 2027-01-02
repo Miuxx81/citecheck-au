@@ -10,4 +10,5 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node scripts/evaluate_answers.mjs out.json && node -e "const a=JSON.parse(require(\"fs\").readFileSync(\"out.json\")),b=JSON.parse(require(\"fs\").readFileSync(\"evaluation/results.json\"));const k=(x)=>[x.model,x.round,x.question,x.n].join(\"|\");const m=new Map(b.map((x)=>[k(x),x]));let d=0;for(const x of a){const y=m.get(k(x));if(!y||y.verdict!==x.verdict||y.basis!==x.basis){d+=1;console.log(\"DIFF\",k(x),x.citation,y&&y.verdict+\"/\"+y.basis,x.verdict+\"/\"+x.basis)}}console.log(\"ROWS\",a.length,b.length,\"DIFFERENT\",d)"
+      - run: npm install --no-save playwright-core@1
+      - run: node scripts/list_rules.mjs

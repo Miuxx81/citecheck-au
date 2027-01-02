@@ -27,6 +27,15 @@ const carried = () => (carried.once ||= import("../data/titles.js").then(({ ACTS
   return { built: BUILT, search, names: new ActNames(all, search), idOf: (name) => ids.get(name.toLowerCase()), nowOf: (name) => (FORMER[name] ? now.get(FORMER[name]) || null : null) };
 }).catch(() => ({ built: "1901-01-01", search: new NameSearch([]), names: new ActNames([]), idOf: () => null, nowOf: () => null })));
 
+/**
+ * Ask once more when there is no answer after three seconds, and take the first to come. The same
+ * small question takes the Register from one second to fourteen, whatever it is asked.
+ */
+const patient = (ask) => new Promise((done, fail) => {
+  const again = setTimeout(() => ask().then(done, () => {}), 3000);
+  ask().then(done, fail).finally(() => clearTimeout(again));
+});
+
 export class Register {
   /**
    * :param options: fetcher, today (a function giving the date in Canberra), readEpub, parseAct,
@@ -46,7 +55,8 @@ export class Register {
     let response = await shelf?.match(url).catch(() => null);
     if (!response) {
       try {
-        response = await this.fetcher(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(this.timeoutMs) });
+        const ask = async () => this.fetcher(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(this.timeoutMs) });
+        response = await (kind === "json" ? patient(ask) : ask());
       } catch (error) {
         throw new RegisterUnavailable(error?.name === "TimeoutError" ? "The Federal Register of Legislation took too long to answer." : "The Federal Register of Legislation could not be reached.");
       }
