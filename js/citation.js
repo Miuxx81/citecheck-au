@@ -40,7 +40,7 @@ export function parseCitation(input) {
 }
 
 function readConstitution(text) {
-  const match = text.match(/^((?:Australian |Commonwealth )?Constitution|Commonwealth of Australia Constitution Act(?: 1900)?(?: \((?:Cth|Imp)\))?)(?=$|[\s,])\s*(.*)$/);
+  const match = text.match(/^((?:Australian |Commonwealth )?Constitution|Commonwealth of Australia Constitution Act(?: 1900)?(?: \((?:Cth|Imp)\))?)(?=$|[\s,])\s*(?:\(Cth\)\s*)?(.*)$/);
   return match && { type: "legislation", constitution: true, title: match[1], year: null, jurisdiction: "Cth", ...readPinpoint(match[2]) };
 }
 

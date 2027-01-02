@@ -45,3 +45,7 @@ test("says so when it cannot read something", () => {
 test("splits a footnote with several sources", () => {
   assert.equal(splitCitations("Privacy Act 1988 (Cth) s 6; Mabo v Queensland (No 2) (1992) 175 CLR 1.").length, 2);
 });
+
+test("a jurisdiction after the Constitution does not hide the pinpoint", () => {
+  assert.deepEqual(pins("Constitution (Cth) s 51(xx)"), ["s 51(xx)"]);
+});

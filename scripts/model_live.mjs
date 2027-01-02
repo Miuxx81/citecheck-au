@@ -26,6 +26,7 @@ await page.addInitScript((slower) => {
   Date.now = () => Math.round(began + (now() - began) / slower);
   window.setTimeout = (run, ms, ...rest) => wait(run, ms > 5000 ? ms * slower : ms, ...rest);
 }, SLOWER);
+const view = (name) => page.evaluate((hash) => { location.hash = hash; }, name);
 const problems = [];
 page.on("pageerror", (error) => problems.push(error.message));
 page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
@@ -65,7 +66,6 @@ await page.locator("#agent-app input[placeholder*=\"API key\"]").fill("placehold
 await page.getByRole("button", { name: "Save and start" }).click();
 await page.waitForTimeout(3000);
 
-const view = (name) => page.evaluate((hash) => { location.hash = hash; }, name);
 async function ask(text) {
   console.log(`\n> ${text}`);
   await view("assistant");
