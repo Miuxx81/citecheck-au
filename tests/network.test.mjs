@@ -27,11 +27,11 @@ test("the front agent cannot record a reading", () => {
   assert.ok(!front.tools.includes("website_add_reading"));
 });
 
-test("other sites get the two public reads and nothing from the desk", async () => {
+test("other sites get the three public reads and nothing from the desk", async () => {
   const { registerActions } = await import("../bridge/bridge-actions.js");
   const shared = [];
   registerActions({ register: (action) => shared.push(action) });
-  assert.deepEqual(shared.map((action) => action.name), ["check_citation", "read_provision"]);
+  assert.deepEqual(shared.map((action) => action.name), ["check_citation", "check_text", "read_provision"]);
   assert.ok(shared.every((action) => action.effect === "read" && action.availability === "bridge"));
 });
 

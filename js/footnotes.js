@@ -64,7 +64,7 @@ export function readFootnotes(text) {
       const before = whole.slice(0, at);
       const sentence = before.replace(/["”’)\s]+$/, "").slice(0, -1).split(/(?<=[a-z\d)”’"]{2}[.!?]["”’)]*(?:\[\d+\]|[\u00b9\u00b2\u00b3\u2070-\u2079]+|\d{1,3})?)\s+(?=[A-Z‘“"])/).at(-1);
       const clause = sentence.split(MARK_ANY).at(-1);
-      if ((sentence.match(/[A-Za-z]{2,}/g) || []).length > 2) claims.set(number, `${(clause.match(/[A-Za-z]{2,}/g) || []).length > 3 ? clause : sentence.replace(MARK_ALL, "")}`.replace(/^[\s,;:–—-]+|[\s.,;:]+$/g, ""));
+      if ((sentence.match(/[A-Za-z]{2,}/g) || []).length > 2) claims.set(number, `${(clause.match(/[A-Za-z]{2,}/g) || []).length > 3 ? clause : sentence.replace(MARK_ALL, "")}`.replace(/^[\s,;:–—-]+|[\s.,;:]+$/g, "").replace(/^(?:and|but|while|whereas) (?=\S)/, ""));
       return "";
     });
   }

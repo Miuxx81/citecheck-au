@@ -1,9 +1,13 @@
 // What agents may do here, defined once. The page and the bridge that other agent sites
 // call both register from this file, so a rule cannot differ between them.
 import { parseCitation } from "./citation.js";
+import { checkAll, jobsOf } from "./triage.js";
+import { VERDICTS } from "./support.js";
 
 const CITATION = { type: "string", minLength: 3, maxLength: 400, description: "One citation, such as “Privacy Act 1988 (Cth) s 26WK(2)”. Keep the pinpoint." };
 const CLAIM = { type: "string", maxLength: 1500, description: "The claim it should support, in the visitor's own words, quotation marks included. Leave out to check only that the citation is real." };
+const TEXT = { type: "string", minLength: 3, maxLength: 20000, description: "The text, word for word, with its footnotes if it has any." };
+const MOST_SOURCES = 60;
 const AS_AT = { type: "string", format: "date", description: "Read the law as at this date. Leave out for the latest text." };
 const CHECK_ID = { type: "string", minLength: 2, maxLength: 12, description: "The check's id on the desk, such as C4." };
 const object = (properties, required = []) => ({ type: "object", additionalProperties: false, properties, required });
@@ -31,6 +35,15 @@ export function brief(report) {
   };
 }
 
+/** One result of many, short enough to send a list of them. */
+const line = (report) => ({
+  place: report.place, citation: report.input.citation, claim: report.input.claim || null, verdict: report.verdict.code, finding: report.verdict.label,
+  why: report.verdict.code === "inferred" ? report.verdict.meaning : report.verdict.reasons[0], checked: report.content.label, readAs: report.readAs,
+  corrected: report.form?.applies && report.form.issues.some((issue) => issue.level === "fix") ? report.form.corrected.replace(/\*/g, "") : null,
+  instead: report.elsewhere[0]?.strong ? `${report.elsewhere[0].pin} ${report.elsewhere[0].heading}` : report.related?.[0]?.citation || null,
+  link: report.location?.officialUrl || report.source?.url || report.links[0]?.url || null,
+});
+
 /** Reads of public law. They change nothing and see nothing of the visitor's desk. */
 export function publicReads(checker) {
   return [
@@ -40,6 +53,18 @@ export function publicReads(checker) {
       effect: "read",
       inputSchema: object({ citation: CITATION, claim: CLAIM, as_at: AS_AT }, ["citation"]),
       execute: async ({ citation, claim, as_at: asAt }) => brief(await checker.check({ citation, claim, asAt })),
+    },
+    {
+      name: "check_text",
+      description: "Check a whole text at once: an essay, a list of footnotes, a table or an AI answer. Finds each citation, takes the sentence it stands for as the claim, and gives every one its own finding. Returns the count of each finding, then for each citation its place, the claim, the finding and the reason, the corrected AGLC4 form and a link to the official text. Use check_citation for one citation, or to read more about one of these.",
+      effect: "read",
+      inputSchema: object({ text: TEXT, as_at: AS_AT }, ["text"]),
+      execute: async ({ text, as_at: asAt }) => {
+        const { jobs, remarks } = jobsOf(text, await checker.register.names(), MOST_SOURCES);
+        const reports = await checkAll(checker, jobs, { asAt });
+        const count = Object.fromEntries(Object.keys(VERDICTS).map((code) => [code, reports.filter(({ verdict }) => verdict.code === code).length]));
+        return { citations: reports.length, findings: { ...count, withoutProposition: reports.filter(({ verdict }) => !VERDICTS[verdict.code]).length }, remarks, results: reports.map(line) };
+      },
     },
     {
       name: "read_provision",

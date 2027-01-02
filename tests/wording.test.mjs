@@ -1,7 +1,9 @@
 // One set of words for the findings, everywhere they appear, and test results that match the tests.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { SAMPLE_ESSAY } from "../js/sample.js";
 import { VERDICTS } from "../js/support.js";
+import { checkAll, groupOf, jobsOf } from "../js/triage.js";
 import { CASES } from "./evaluation/cases.mjs";
 import { FINAL } from "./evaluation/final.mjs";
 import { UNSEEN } from "./evaluation/unseen.mjs";
@@ -30,7 +32,7 @@ test("the first screen says what is not checked, and what is needed", () => {
   const top = page.split("<form")[0].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   assert.match(top, /Form Every kind of source in AGLC4\. Content Commonwealth legislation only, against the official text\. Cases, State and Territory law and secondary sources are not opened\. No account or AI key needed\./);
   assert.match(page, /Leave blank for today’s law\./);
-  assert.match(page, /<h2 id="example-title">Example check<\/h2>/);
+  assert.match(page, /<h2 id="example-title">Sample essay<\/h2>/);
 });
 
 test("an inferred finding says first that the citation exists, and never that the proposition is right", async () => {
@@ -62,12 +64,19 @@ test("the published test results match the test sets", () => {
   assert.match(method, /not an accuracy rate/);
 });
 
-test("the example on the first screen is what the checker finds", async () => {
-  const example = file("index.html").match(/<article id="example"[\s\S]*?<\/article>/)[0].replace(/<[^>]+>/g, "\n");
-  const [claim, title, pin, quote] = [/A person must not.*deceptive\.\n/, /Competition and Consumer Act 2010/, /s 18$/m, /A person must not.*deceive\./].map((pattern) => example.match(pattern)[0].trim());
-  const report = await setUp().check(`${title} (Cth) ${pin}`, claim);
-  assert.ok(example.includes(report.verdict.label));
-  assert.match(report.location.heading, /Meetings of Commission/);
-  assert.equal(report.elsewhere[0].pin, "sch 2 s 18(1)");
-  assert.ok(report.elsewhere[0].text.includes(quote));
+test("the sample essay on the first screen is what the checker finds", async () => {
+  const { checker, register } = setUp();
+  const { jobs } = jobsOf(SAMPLE_ESSAY, await register.names());
+  const reports = await checkAll(checker, jobs);
+  assert.deepEqual(reports.map((report) => [report.place, groupOf(report), report.verdict.basis]), [
+    ["1", "fix", "different topic"], ["2", "confirm", "few words in common"], ["3", "fix", "figure missing"], ["4", "fix", "another year"], ["5", "fix", "title not found"],
+    ["6", "rest", "verbatim"], ["7", "form", "case law"], ["8", "form", "other source"], ["9", "form", "repeat reference"]]);
+  const shown = [...file("index.html").match(/<article id="example"[\s\S]*?<\/article>/)[0].matchAll(/<li data-verdict="(\w+)"><p class="law">(.*?)\.<\/p><p>(.*?)<\/p><p class="found">(.*?)<\/p>/g)].map(([, code, claim, cite, found]) => ({ code, claim, cite: cite.replace(/<[^>]+>/g, ""), found }));
+  assert.equal(shown.length, 3);
+  for (const { code, claim, cite, found } of shown) {
+    const report = reports.find(({ input }) => input.citation.startsWith(cite) && input.claim === claim);
+    assert.equal(report?.verdict.code, code, claim);
+    const evidence = `${report.verdict.reasons.join(" ")} ${report.location?.heading || ""} ${report.elsewhere.map(({ pin }) => pin).join(" ")}`;
+    for (const words of found.match(/“[^”]+”|sch 2 s 18\(1\)|no such Act|meetings/g)) assert.match(evidence, new RegExp(words === "no such Act" ? "^No title" : words.replace(/[“”]/g, "").replace(/[()]/g, "\\$&"), "i"), words);
+  }
 });

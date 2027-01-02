@@ -1,7 +1,9 @@
-// The results of a list of footnotes: a count by kind and status, then one entry for each source.
+// The results of a whole text: a bar that counts and narrows them, then the citations in groups by
+// what the writer has to do. Each is one line until it is opened.
 import { CATEGORIES } from "./classify.js";
 import { button, copies, el, ending, link, written } from "./dom.js";
 import { VERDICTS } from "./support.js";
+import { GROUPS, groupOf } from "./triage.js";
 
 const STATUS = [["checked", "Content checked"], ["format", "Format only"], ["cannot", "Cannot verify"]];
 const fixesOf = ({ form }) => form.issues.filter((issue) => issue.level === "fix");
@@ -46,7 +48,7 @@ const testOf = (rows, key) => rows.find(([one]) => one === key)?.[2] || (() => t
 export const shows = (report, { finding, kind, need } = {}) => testOf(FINDINGS, finding)(report) && (!kind || report.category.id === kind) && testOf(NEEDS, need)(report);
 
 /** The bar above a list: what was found, as buttons that narrow the list. */
-export function summary(reports, remarks, { filter, onFilter, exportCsv, text }) {
+export function summary(reports, remarks, { filter, onFilter, exportCsv, exportReport, text, total = reports.length }) {
   const shown = reports.filter((report) => shows(report, filter));
   // A count says how many would show, given what is chosen in the other rows.
   const chip = (row, key, label, verdict) => {
@@ -63,21 +65,23 @@ export function summary(reports, remarks, { filter, onFilter, exportCsv, text })
   const notes = places.filter((place) => !/^(?:¶|Row)/.test(place)).length;
   const named = (n, one) => n > 0 && `${n} ${one}${n === 1 ? "" : "s"}`;
   return el("section", { class: "sheet summary", "aria-label": "Summary" },
-    el("div", { class: "line-up" }, el("h2", {}, named(reports.length, "citation")), el("span", { class: "hint" }, `in ${[named(places.length - notes - rows, "paragraph"), named(rows, "table row"), named(notes, "footnote")].filter(Boolean).join(", ")}`),
+    el("div", { class: "line-up" }, el("h2", {}, named(total, "citation")), total > reports.length ? el("span", { role: "status" }, `${reports.length} checked so far`) : el("span", { class: "hint" }, `in ${[named(places.length - notes - rows, "paragraph"), named(rows, "table row"), named(notes, "footnote")].filter(Boolean).join(", ")}`),
       (filter.finding || filter.kind || filter.need) && el("span", { role: "status" }, `Showing ${shown.length}. `, button("Show all", () => onFilter({}), { class: "plain" }))),
     el("div", { class: "chips findings", role: "group", "aria-label": "Show by finding" }, FINDINGS.filter(([code, , test]) => code !== "exists" || reports.some(test)).map(([code, label]) => chip("finding", code, label, code))),
     needs.length > 0 && el("div", { class: "chips", role: "group", "aria-label": "Show by what to do" }, needs.map(([key, label]) => chip("need", key, label))),
-    kinds.length > 1 && el("div", { class: "chips", role: "group", "aria-label": "Show by kind of source" }, kinds.map((id) => chip("kind", id, CATEGORIES[id][0]))),
-    remarks.map((remark) => el("p", { class: "hint" }, remark)),
-    text && el("p", { class: "hint" }, "Compare this list with your text. In an unusual layout a citation can be missed."),
-    el("p", { class: "hint" }, "Form is checked for every citation. Content is checked for Commonwealth legislation only: whether a case, a State or foreign law, or a secondary source exists, and what it says, is not checked."),
-    el("div", { class: "line-up" }, copies(() => corrected(shown), text ? "Copy corrected citations" : "Copy corrected footnotes"), button("Export CSV", exportCsv),
-      el("details", { class: "table" }, el("summary", {}, "Count by kind and content check"),
+    remarks.filter((remark) => !/no citation\.$/.test(remark)).map((remark) => el("p", { class: "warn" }, remark)),
+    el("div", { class: "line-up" }, copies(() => corrected(shown), text ? "Copy corrected citations" : "Copy corrected footnotes"), button("Save report", exportReport), button("Export CSV", exportCsv),
+      el("details", { class: "table", open: Boolean(filter.kind) }, el("summary", {}, "By kind of source"),
+        kinds.length > 1 && el("div", { class: "chips", role: "group", "aria-label": "Show by kind of source" }, kinds.map((id) => chip("kind", id, CATEGORIES[id][0]))),
         el("table", {},
           el("thead", {}, el("tr", {}, ["Kind of source", ...STATUS.map(([, label]) => label), "Form to correct"].map((head) => el("th", { scope: "col" }, head)))),
           el("tbody", {}, kinds.map((id) => row(CATEGORIES[id][0], reports.filter((report) => report.category.id === id)))),
           el("tfoot", {}, row("Total", reports, "th"))))));
 }
+
+/** What the results do not show, under them. */
+export const scopeNote = (text) => el("div", { class: "scope-note hint" },
+  el("p", {}, text && "Compare this list with your text: in an unusual layout a citation can be missed. ", "Form is checked for every citation. Content is checked for Commonwealth legislation only. Whether a case, a State or foreign law, or a secondary source exists, and what it says, is not checked."));
 
 /** One source with no finding to sign: what it is, its corrected form, what changed and what was checked. */
 export function entry(report, details) {
@@ -97,3 +101,29 @@ export function entry(report, details) {
     notices.map((notice) => el("p", { class: notice.review ? "warn" : "hint" }, notice.text)),
     details);
 }
+
+const clip = (text, most) => (text.length > most ? `${text.slice(0, most).replace(/\s+\S*$/, "")} …` : text);
+/** One citation on one line: where it is, what it is cited for, what was found and why. build() makes the rest when it is opened. */
+export function row(report, { id, open, build }) {
+  const { input, form, verdict, content, place, repeats, category } = report;
+  const why = repeats?.broken || (verdict.code === "inferred" ? verdict.meaning.replace(/^The citation exists\. /, "") : verdict.basis === "different topic" ? verdict.meaning : VERDICTS[verdict.code] || content.status === "checked" ? verdict.reasons[0] : content.why);
+  const fixes = fixesOf(report).length;
+  const body = el("div", { class: "more" });
+  const fill = () => { if (!body.childNodes.length) body.append(build()); };
+  if (open) fill();
+  return el("article", { class: "row", "data-id": id, "data-verdict": verdict.code, "data-finding": verdict.code, "data-kind": category.id, "data-content": content.status, "aria-label": `${placeOf(report)}: ${VERDICTS[verdict.code] ? verdict.label : category.label}` },
+    el("details", { open, ontoggle: ({ target }) => { if (target.open) fill(); } },
+      el("summary", {},
+        el("span", { class: "number" }, place),
+        el("span", { class: "what" },
+          input.claim && el("span", { class: "law" }, clip(input.claim, 160)),
+          el("span", { class: "cited" }, has(report) ? [written(form.runs)] : input.citation, fixes > 0 && el("span", { class: "hint" }, ` ${fixes} form ${fixes === 1 ? "correction" : "corrections"}`)),
+          el("span", { class: "why" }, why)),
+        el("span", { class: "capsule" }, VERDICTS[verdict.code] ? verdict.label : category.label)),
+      body));
+}
+
+/** The groups that rows go into. Those with something to do are open. */
+export const groups = () => GROUPS.map(({ id, title, hint }) => el("details", { class: "group", "data-group": id, open: id !== "rest", hidden: true },
+  el("summary", {}, el("h2", {}, title, " ", el("span", { class: "count" })), hint && el("span", { class: "hint" }, hint)), el("div", { class: "rows-in" })));
+export { groupOf };

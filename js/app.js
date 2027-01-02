@@ -5,23 +5,20 @@ import { parseCitation, splitCitations } from "./citation.js";
 import { Desk, KEY } from "./desk.js";
 import { button, copies, el, ending, link, withItalics, written } from "./dom.js";
 import { readEpub } from "./epub.js";
-import { readFootnotes, resolve } from "./footnotes.js";
 import { Register } from "./frl.js";
-import { entry, formLabel, shows, summary } from "./list.js";
+import { entry, formLabel, groupOf, groups, row, scopeNote, shows, summary } from "./list.js";
+import { saveReport } from "./report.js";
+import { SAMPLE_ESSAY } from "./sample.js";
 import { parseAct } from "./statute.js";
 import { suggestActs } from "./suggest.js";
 import { VERDICTS, indexOf } from "./support.js";
+import { checkAll, jobsOf } from "./triage.js";
 
 const SAMPLES = [
   ["Wrong section", "Competition and Consumer Act 2010 (Cth) s 18", "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive."],
   ["No such Act", "Privacy Protection Act 1997 (Cth) s 12", ""],
   ["Exact quote", "Constitution s 92", "Trade among the States “shall be absolutely free”."],
-  ["Footnotes", [
-    "1 Mabo vs Queensland (No 2) (1992) 175 CLR 1, p 42.", "2 Ibid, 45.", "3 Privacy Act 1988 (Cth) section 6(1).", "4 Jane Citizen, \"Copyright in crisis\" (2014) 35(2) MULR 123, 125.",
-    "5 Above n 4, 130.", "6 Retail Leases Act 2003 (Vic) s 52.", "7 Convention on the Rights of the Child, opened for signature 20 November 1989, 1577 UNTS 3 (entered into force 2 September 1990) art 3.", "8 Citizen (n 12) 131.", "9 Notes from the seminar.",
-  ].join("\n")],
 ];
-const MOST = 400;
 const VIEWS = ["check", "record", "assistant"];
 const $ = (selector) => document.querySelector(selector);
 
@@ -60,22 +57,29 @@ export class App {
     $("#keep").checked = kept;
     $("#keep").addEventListener("change", App.keep);
     App.shown = [];
-    App.desk.onChange = () => { App.showRecord(); if (!$("#result").contains(document.activeElement?.closest("form"))) App.show(App.shown); };
+    App.desk.onChange = () => { App.showRecord(); if (!App.busy && !$("#result").contains(document.activeElement?.closest("form"))) App.show(App.shown); };
     $("#samples").append(...SAMPLES.map((sample) => {
-      const ahead = () => App.readAhead(sample.length > 2 ? sample[1] : "Privacy Act 1988 (Cth)");
+      const ahead = () => App.readAhead(sample[1]);
       return button(sample[0], () => App.useSample(sample), { class: "plain", onpointerenter: ahead, onfocus: ahead });
     }));
+    const essay = () => ["Competition and Consumer Act 2010 (Cth)", "Privacy Act 1988 (Cth)", "Constitution s 92"].forEach((law) => App.readAhead(law));
+    for (const node of document.querySelectorAll("[data-sample-essay]")) { node.addEventListener("click", () => { App.fill({ claim: "", citation: SAMPLE_ESSAY, asAt: "" }, "list"); App.submit(); }); node.addEventListener("pointerenter", essay); node.addEventListener("focus", essay); }
     for (const type of ["pointerover", "focusin", "click"]) $("#result").addEventListener(type, light);
     const form = $("#check-form");
     form.addEventListener("submit", (event) => { event.preventDefault(); App.submit(); });
     form.addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); App.submit(); } });
     form.addEventListener("change", App.setMode);
-    form.addEventListener("input", () => (App.isList() ? readFootnotes($("#list").value).slice(0, 6).map((note) => note.raw) : [$("#citation").value]).flatMap(splitCitations).forEach((citation) => App.readAhead(citation, $("#as-at").value)));
+    form.addEventListener("input", () => {
+      if (!App.isList()) { splitCitations($("#citation").value).forEach((citation) => App.readAhead(citation, $("#as-at").value)); return; }
+      clearTimeout(App.pausing);
+      App.pausing = setTimeout(App.readAheadAll, 250);
+    });
     for (const box of [$("#list"), $("#citation")]) box.addEventListener("paste", App.paste);
     $("#word-file").addEventListener("change", App.openWord);
     suggestActs({ input: $("#citation"), list: $("#suggestions"), register: App.register, onPick: () => App.readAhead($("#citation").value, $("#as-at").value) });
     $("#desk-filter").addEventListener("change", App.showRecord);
     $("#export-csv").addEventListener("click", () => App.exportCsv());
+    $("#export-report").addEventListener("click", () => saveReport(App.desk.items));
     $("#clear-desk").addEventListener("click", App.clear);
     window.addEventListener("hashchange", () => { App.showView(); window.scrollTo(0, 0); });
     window.addEventListener("popstate", App.showView);
@@ -112,6 +116,7 @@ export class App {
   static setMode() {
     $("#one-fields").hidden = App.isList();
     $("#list-fields").hidden = $("#word").hidden = !App.isList();
+    $("#one-samples").hidden = App.isList();
   }
 
   /** Keep the italics of pasted text, so that missing ones can be found. */
@@ -143,12 +148,12 @@ export class App {
   static async jobs() {
     const names = await App.register.names();
     const one = $("#citation").value.trim();
-    const { sources, remarks, text } = resolve(App.isList() ? readFootnotes($("#list").value) : one ? [{ number: null, raw: one, claim: "", body: true }] : [], names);
+    const { jobs, remarks, text } = jobsOf(App.isList() ? $("#list").value : one ? [{ number: null, raw: one, claim: "", body: true }] : [], names);
     App.text = text || !App.isList();
     // One citation that cannot be read is still a check, with its own answer.
-    if (!App.isList() && sources.length < 2) return one ? [{ claim: $("#claim").value, citation: one }] : [];
-    App.remarks = sources.length > MOST ? [`Only the first ${MOST} of ${sources.length} sources were checked. Check the rest separately.`, ...remarks] : remarks;
-    return sources.slice(0, MOST).map((source) => ({ claim: source.claim || (App.isList() ? "" : $("#claim").value), citation: source.raw, source }));
+    if (!App.isList() && jobs.length < 2) return one ? [{ claim: $("#claim").value, citation: one }] : [];
+    App.remarks = remarks;
+    return App.isList() ? jobs : jobs.map((job) => ({ ...job, claim: job.claim || $("#claim").value }));
   }
 
   /** Fetch and index a law while the visitor is still typing or pointing at it. A failure shows when they check. */
@@ -157,6 +162,13 @@ export class App {
     if (cite.type !== "legislation" || cite.isBill || (cite.jurisdiction && cite.jurisdiction !== "Cth") || !(cite.year || cite.constitution)) return;
     const act = await App.register.warm(cite.constitution ? "Constitution" : `${cite.title} ${cite.year}`, cite.constitution, asAt).catch(() => null);
     if (act) (window.requestIdleCallback || setTimeout)(() => indexOf(act));
+  }
+
+  /** The laws that a pasted text cites, fetched before the visitor presses Check. */
+  static async readAheadAll() {
+    const { jobs } = jobsOf($("#list").value, await App.register.names());
+    const laws = new Set(jobs.map(({ source }) => (source.form?.core || "").replace(/\*/g, "")).filter((core) => /\(Cth\)|^(?:Australian )?Constitution/.test(core)).map((core) => core.replace(/(\(Cth\)).*$/, "$1")));
+    [...laws].slice(0, 6).forEach((law) => App.readAhead(law, $("#as-at").value));
   }
 
   static async submit() {
@@ -176,21 +188,25 @@ export class App {
     $("#check-button").disabled = true;
     const waiting = setTimeout(() => say("Reading the Register…"), 150);
     try {
-      const reports = [];
-      let next = 0;
-      let done = 0;
-      await Promise.all(Array.from({ length: 6 }, async () => {
-        while (next < jobs.length) {
-          const at = next++;
-          reports[at] = await App.desk.checker.check({ ...jobs[at], asAt });
-          done += 1;
-          if (jobs.length > 1) say(`${done} of ${jobs.length} checked`);
-        }
-      }));
-      App.shown = [];
       App.list = App.isList() || jobs.length > 1;
       App.filter = {};
-      App.show(App.desk.add(...reports).map((item) => item.id), true);
+      if (App.list) {
+        // Each result is shown as soon as it is made, in its place.
+        const ids = App.desk.reserve(jobs.length);
+        App.show([]);
+        App.total = jobs.length;
+        App.begin();
+        await checkAll(App.desk.checker, jobs, { asAt, onReport: (report, at, done) => {
+          App.place(App.desk.put(ids[at], report));
+          say(`${done} of ${jobs.length} checked`);
+        } });
+        App.openFirst();
+        App.desk.settle();
+      } else {
+        const [report] = await checkAll(App.desk.checker, jobs, { asAt });
+        App.shown = [];
+        App.show(App.desk.add(report).map((item) => item.id), true);
+      }
       say("");
     } catch (error) {
       console.error(error);
@@ -225,32 +241,88 @@ export class App {
 
   // Findings
 
-  /** Show one finding, or several from a list of footnotes. */
+  /** Show one finding in full, or the results of a whole text in their groups. */
   static show(ids, move = false) {
     const items = [ids].flat().map((id) => App.desk.find(id)).filter(Boolean);
     const box = $("#result");
+    const opened = new Set([...box.querySelectorAll(".row > details[open]")].map((node) => node.parentElement.dataset.id));
+    const closed = new Set([...box.querySelectorAll(".group:not([open])")].map((node) => node.dataset.group));
     App.shown = items.map((item) => item.id);
     box.hidden = !items.length;
     $("#example").hidden = items.length > 0;
     $(".desk").classList.toggle("alone", items.length > 0);
-    const open = new Set([...box.querySelectorAll("details[open]")].map((node) => node.dataset.id));
-    const reports = items.map((item) => item.report);
-    const nodes = items.map((item) => (App.list && !App.toSign(item) ? entry(item.report, [App.choices(item.report), item.report.namesake && App.namesake(item.report.namesake, item.report), App.more(item, open.has(item.id))]) : App.finding(item)));
-    // Choosing a filter hides entries and draws the bar again. The entries stay as they are.
-    const narrow = (filter = App.filter) => {
-      const key = document.activeElement?.dataset.filter;
-      App.filter = filter;
-      nodes.forEach((node, i) => { node.hidden = !shows(reports[i], filter); });
-      const bar = summary(reports, App.remarks, { filter, text: App.text, onFilter: narrow, exportCsv: () => App.exportCsv(items.filter((item) => shows(item.report, filter))) });
-      if (box.firstElementChild?.matches(".summary")) box.firstElementChild.replaceWith(bar); else box.prepend(bar);
-      if (key) $(`.chip[data-filter="${key}"]`)?.focus({ preventScroll: true });
-    };
-    box.replaceChildren(...nodes);
-    if (App.list && items.length) narrow();
+    if (!App.list) box.replaceChildren(...items.map((item) => App.finding(item)));
+    else {
+      App.total = items.length;
+      box.replaceChildren(...groups());
+      for (const group of box.querySelectorAll(".group")) if (closed.size) group.open = !closed.has(group.dataset.group);
+      for (const item of items) App.place(item, opened.has(item.id), false);
+      if (items.length) App.narrow();
+    }
     if (!move || !items.length) return;
+    App.reveal();
+  }
+
+  static reveal() {
+    const box = $("#result");
     App.go("check");
     box.focus({ preventScroll: true });
     box.scrollIntoView({ block: "start" });
+  }
+
+  /** Make room for results that are on their way. */
+  static begin() {
+    $("#result").hidden = false;
+    // Room to bring the result to the top of the window before its rows are there.
+    $("#result").style.minHeight = "100vh";
+    $("#example").hidden = true;
+    $(".desk").classList.add("alone");
+    App.narrow();
+    App.reveal();
+  }
+
+  /** Put one result in its group, in the order of the text. */
+  static place(item, open = false, now = true) {
+    const group = $(`#result .group[data-group="${groupOf(item.report)}"]`);
+    const order = (id) => Number(id.slice(1));
+    const node = row(item.report, { id: item.id, open, build: () => (App.toSign(item) ? App.finding(item) : entry(item.report, [App.choices(item.report), item.report.namesake && App.namesake(item.report.namesake, item.report), App.more(item, false)])) });
+    const after = [...group.querySelectorAll(".row")].find((other) => order(other.dataset.id) > order(item.id));
+    if (after) after.before(node); else group.querySelector(".rows-in").append(node);
+    if (!App.shown.includes(item.id)) App.shown = [...App.shown, item.id].sort((a, b) => order(a) - order(b));
+    if (!now) return;
+    cancelAnimationFrame(App.drawing);
+    App.drawing = requestAnimationFrame(() => App.narrow());
+  }
+
+  /** Show the evidence of the worst result without a click. */
+  static openFirst() {
+    cancelAnimationFrame(App.drawing);
+    App.narrow();
+    const first = $('#result .group[data-group="fix"] .row > details');
+    if (first) first.open = true;
+    $("#result").style.minHeight = "";
+  }
+
+  /** Draw the bar again and hide what the filter leaves out. The rows stay as they are. */
+  static narrow(filter = App.filter) {
+    const box = $("#result");
+    const key = document.activeElement?.dataset.filter;
+    const items = App.shown.map((id) => App.desk.find(id)).filter(Boolean);
+    App.filter = filter;
+    const visible = new Set(items.filter(({ report }) => shows(report, filter)).map((item) => item.id));
+    for (const node of box.querySelectorAll(".row")) node.hidden = !visible.has(node.dataset.id);
+    const narrowed = Boolean(filter.finding || filter.kind || filter.need);
+    for (const group of box.querySelectorAll(".group")) {
+      const count = group.querySelectorAll(".row:not([hidden])").length;
+      group.hidden = !count;
+      group.querySelector(".count").textContent = String(count);
+      if (narrowed) group.open = true;
+    }
+    const wanted = () => items.filter((item) => visible.has(item.id));
+    const bar = summary(items.map((item) => item.report), App.remarks || [], { filter, total: App.total, text: App.text, onFilter: App.narrow, exportCsv: () => App.exportCsv(wanted()), exportReport: () => saveReport(wanted()) });
+    if (box.firstElementChild?.matches(".summary")) box.firstElementChild.replaceWith(bar); else box.prepend(bar);
+    if (key) $(`.chip[data-filter="${key}"]`)?.focus({ preventScroll: true });
+    if (!box.querySelector(":scope > .scope-note")) box.append(scopeNote(App.text));
   }
 
   /** A source in a list is set out in full when there is a finding on its content. */
@@ -337,7 +409,7 @@ export class App {
         el("p", { class: "hint provenance" }, source?.registerId ? [`Federal Register of Legislation, ${source.registerId}, in force from ${niceDay(source.start)}. `] : content?.status === "checked" ? "Federal Register of Legislation. " : "", `Checked ${new Date(checkedAt).toLocaleString("en-AU", { dateStyle: "long", timeStyle: "short" })}. `,
           [link(place?.officialUrl, "Provision (official text)"), link(source?.url, "Act on the Register"), ...links.map((other) => link(other.url, other.label))].filter(Boolean).map((a) => [a, " "]))),
       el("aside", { "aria-label": "Notes" },
-        others.filter((reason) => !/^Similar titles/.test(reason)).map((reason) => noteOf(reason)),
+        others.filter((reason) => !/^Similar titles/.test(reason) && !(elsewhereTopic && /^Not in the provision/.test(reason))).map((reason) => noteOf(reason)),
         // Records kept from before 2 January 2027 have no kind and no content status.
         category && el("div", {}, el("p", {}, `${category.label}.`, category.rule && el("span", { class: "hint" }, ` AGLC4 r ${category.rule}`)), el("p", {}, `${content.label}. `, content.status === "format" ? `Content not checked. ${content.why}` : content.status === "checked" && content.why), repeats?.label && el("p", {}, `Refers to ${repeats.label}.`)),
         fixes.length > 0 && el("div", {}, `Entered as: ${input.citation}`, fixes.map((issue) => el("p", {}, issue.message, el("span", { class: "hint" }, ` AGLC4 r ${issue.rule}`)))),

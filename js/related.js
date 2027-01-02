@@ -39,7 +39,9 @@ const table = () => (tables ??= { family: FAMILIES.reduce((map, words, i) => { f
 const loose = (term) => (term.length > 7 ? term.replace(/(?:abl?|ibl?)$/, "") : term);
 const subjects = once((text) => {
   const { family, anywhere } = table();
-  return new Set([...contentTerms(text).keys()].flatMap((term) => (family.has(term) ? [...family.get(term).map((i) => `#${i}`), loose(term)] : anywhere.has(term) ? [] : [loose(term)])));
+  // "Must not" makes a thing unlawful without the word.
+  const barred = /\b(?:must|shall|may) not\b/i.test(text) ? family.get(stem("unlawful")).map((i) => `#${i}`) : [];
+  return new Set([...barred, ...contentTerms(text).keys()].flatMap((term) => (family.has(term) ? [...family.get(term).map((i) => `#${i}`), loose(term)] : anywhere.has(term) ? [] : [loose(term)])));
 });
 
 /** :return: How many of the words or families of words of a text another text has. */
