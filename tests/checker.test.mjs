@@ -27,7 +27,7 @@ test("without a jurisdiction, a missing title is unknown, not wrong", async () =
 
 test("a pinpoint that does not exist, with what does", async () => {
   const { check } = setUp();
-  assert.match((await check("Privacy Act 1988 (Cth) s 26WK(9)")).verdict.reasons[0], /exists, but s 26WK\(9\) does not\. It has \(1\), \(2\), \(3\), \(4\)/);
+  assert.match((await check("Privacy Act 1988 (Cth) s 26WK(9)")).verdict.reasons[0], /exists\. s 26WK\(9\) does not\. It has \(1\), \(2\), \(3\), \(4\)/);
   assert.equal((await check("Privacy Act 1988 (Cth) s 999")).verdict.basis, "pinpoint not found");
 });
 
@@ -42,7 +42,7 @@ test("when the Register is down, the verdict is “cannot verify”", async () =
   for (const changes of [{ down: true }, { error: 500 }, { error: 429 }]) {
     const report = await setUp(changes).check("Privacy Act 1988 (Cth) s 6(1)", "An entity must do something.");
     assert.equal(report.verdict.code, "unverifiable");
-    assert.match(report.verdict.reasons.join(" "), /Nothing here says the citation is wrong/);
+    assert.match(report.verdict.reasons.join(" "), /not a finding about the citation/);
   }
 });
 
@@ -59,20 +59,20 @@ test("reads the web text when the EPUB will not open", async () => {
 
 test("warns when amendments have started that the text does not have", async () => {
   const report = await setUp().check("Privacy Act 1988 (Cth) s 15");
-  const notice = report.notices.find((item) => item.kind === "out of date");
+  const notice = report.notices.find((item) => /not yet in this text/.test(item.text));
   assert.match(notice.text, /1 January 2027/);
   assert.equal(report.verdict.needsReview, true);
 });
 
 test("a renamed Act is found and the old name explained", async () => {
   const report = await setUp().check("Trade Practices Act 1974 (Cth) s 45");
-  assert.match(report.notices[0].text, /called “Trade Practices Act 1974” until 1 January 2011/);
+  assert.match(report.notices[0].text, /Formerly “Trade Practices Act 1974”, until 1 January 2011/);
   assert.match(report.form.corrected, /^\*Trade Practices Act 1974\*/, "the citation keeps the name the writer used");
 });
 
 test("a repealed Act is flagged", async () => {
   const report = await setUp().check("Old Example Act 1990 (Cth) s 15");
-  assert.ok(report.notices.some((item) => /repealed/.test(item.text)));
+  assert.ok(report.notices.some((item) => /Repealed/.test(item.text)));
 });
 
 test("a date before the law existed", async () => {
@@ -83,7 +83,7 @@ test("sections lost in reading are reported, not hidden", async () => {
   const { register, check } = setUp();
   const read = register.parseAct;
   register.parseAct = (documents) => ({ ...read(documents), listed: 9999 });
-  assert.ok((await check("Privacy Act 1988 (Cth) s 15")).notices.some((item) => item.kind === "incomplete"));
+  assert.ok((await check("Privacy Act 1988 (Cth) s 15")).notices.some((item) => /listed sections were read/.test(item.text)));
 });
 
 test("only the Register is contacted, and the claim never leaves the page", async () => {
@@ -101,7 +101,7 @@ test("only the Register is contacted, and the claim never leaves the page", asyn
 test("an old name is found without the Register's slow search", async () => {
   const site = setUp();
   const listed = await site.check("Trade Practices Act 1974 (Cth) s 18", "");
-  assert.match(listed.notices.map((notice) => notice.text).join(" "), /called “Trade Practices Act 1974” until 1 January 2011/);
+  assert.match(listed.notices.map((notice) => notice.text).join(" "), /Formerly “Trade Practices Act 1974”, until 1 January 2011/);
   const fresh = await site.register.findTitle("Lately Renamed Act 1991");
   assert.equal(fresh.title.name, "Newly Named Act 2026");
   assert.equal(site.fake.log.filter((address) => /\/versions\?/.test(address)).length, 0);

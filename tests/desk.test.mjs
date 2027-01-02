@@ -43,9 +43,9 @@ test("a person's decision needs a name and keeps the finding beside it", async (
   assert.equal(desk.decide(id, { verdict: "certain", by: "TK" }).ok, false);
   assert.equal(desk.decide(id, { verdict: "inferred", by: "TK", note: "Applies only once the entity is aware." }).ok, true);
   const row = desk.rows()[0];
-  assert.equal(row.found, "Directly supported");
-  assert.equal(row.decision, "Inferred");
-  assert.match(row.by, /^TK, 2027-01-01/);
+  assert.equal(row.Finding, "Directly supported");
+  assert.equal(row.Decision, "Inferred");
+  assert.match(row["Decided by"], /^TK, 2027-01-01/);
 });
 
 test("the desk survives a reload and a damaged store", async () => {
@@ -61,8 +61,8 @@ test("the record says what was found, what was decided and where the text came f
   const { desk } = newDesk();
   const { id } = await desk.check({ citation: CITE, claim: CLAIM });
   desk.decide(id, { verdict: "direct", by: "TK" });
-  const text = desk.toMarkdown();
-  for (const part of ["*Privacy Act 1988* (Cth) s 26WK(2)", "C2026C00555", "compilation 105", "TK", "CC BY 4.0"]) assert.ok(text.includes(part), part);
+  const text = desk.toCsv();
+  for (const part of ["Privacy Act 1988 (Cth) s 26WK(2)", "C2026C00555", "compilation 105", "TK", "CC BY 4.0"]) assert.ok(text.includes(part), part);
 });
 
 test("a spreadsheet cannot run a claim as a formula", async () => {

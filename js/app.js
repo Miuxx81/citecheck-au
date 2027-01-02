@@ -1,369 +1,298 @@
-// The page: the form, the result sheet and the review desk. App.desk is shared with the
-// assistant's actions, so the page and the agents work on the same checks.
+// The page: the form, the findings and the record. App.desk is shared with the assistant's
+// actions, so the page and the agents work on the same checks.
 import { Checker } from "./checker.js";
-import { splitCitations } from "./citation.js";
+import { parseCitation, splitCitations } from "./citation.js";
 import { Desk } from "./desk.js";
 import { readEpub } from "./epub.js";
-import { Register, localDay } from "./frl.js";
+import { Register } from "./frl.js";
 import { parseAct } from "./statute.js";
-import { VERDICTS, contentTerms, stem } from "./support.js";
+import { VERDICTS, indexOf } from "./support.js";
 
+const MISLEADING = "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.";
 const SAMPLES = [
-  { label: "A deadline the Act never set", claim: "An entity must notify the Commissioner of an eligible data breach within 72 hours.", citation: "Privacy Act 1988 (Cth) s 26WK(2)" },
-  { label: "The right words, the wrong section", claim: "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.", citation: "Competition and Consumer Act 2010 (Cth) s 18" },
-  { label: "“Must” where the Act says “may”", claim: "A court must have regard to the number of individuals affected by the interference with privacy.", citation: "Privacy Act 1988 (Cth) s 13G(1B)" },
-  { label: "An Act that does not exist", claim: "", citation: "Privacy Protection Act 1997 (Cth) s 12" },
-  { label: "An exact quotation", claim: "Trade among the States “shall be absolutely free”.", citation: "Constitution s 92" },
-  { label: "A case with a database's citation", claim: "", citation: "Mabo v Queensland (No 2) [1992] HCA 23 at 45" },
+  ["Wrong figure", "Privacy Act 1988 (Cth) s 26WK(2)", "An entity must notify the Commissioner of an eligible data breach within 72 hours."],
+  ["Wrong section", "Competition and Consumer Act 2010 (Cth) s 18", MISLEADING],
+  ["“Must” for “may”", "Privacy Act 1988 (Cth) s 13G(1B)", "A court must have regard to the number of individuals affected by the interference with privacy."],
+  ["No such Act", "Privacy Protection Act 1997 (Cth) s 12", ""],
+  ["Exact quotation", "Constitution s 92", "Trade among the States “shall be absolutely free”."],
+  ["Case", "Mabo v Queensland (No 2) [1992] HCA 23 at 45", ""],
+  ["Three footnotes", `${MISLEADING} | Competition and Consumer Act 2010 (Cth) sch 2 s 18(1).\n${MISLEADING} | Competition and Consumer Act 2010 (Cth) s 18.\nPrivacy Protection Act 1997 (Cth) s 12.`],
 ];
-
+const VIEWS = ["check", "record", "assistant"];
 const $ = (selector) => document.querySelector(selector);
 
 /** Make an element. Text is always set as text, so nothing from a source runs as code. */
 function el(tag, attributes = {}, ...children) {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attributes)) {
-    if (value === null || value === undefined || value === false) continue;
-    if (name === "class") node.className = value;
-    else if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
-    else node.setAttribute(name, value === true ? "" : value);
+    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
+    else if (value !== null && value !== undefined && value !== false) node.setAttribute(name, value === true ? "" : value);
   }
-  for (const child of children.flat()) if (child !== null && child !== undefined && child !== "") node.append(child);
+  node.append(...children.flat(3).filter((child) => child || child === 0));
   return node;
 }
+const button = (text, onclick, attributes = {}) => el("button", { type: "button", onclick, ...attributes }, text);
+const niceDay = (day) => new Date(day.length > 10 ? day : `${day}T12:00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" });
 
-const niceDay = (day) => new Date(`${String(day).slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-/** Mark whole phrases, such as a figure the provision does not have. */
-function markPhrases(text, phrases, className, rest) {
-  const wanted = (phrases || []).filter(Boolean).map((phrase) => phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!wanted.length) return rest(text);
-  return text.split(new RegExp(`(${wanted.join("|")})`, "i")).flatMap((piece, i) => (i % 2 ? [el("mark", { class: className }, piece)] : rest(piece)));
-}
-
-/** Split text so that words in a set of stems can be marked. */
-function markWords(text, stems, className) {
-  if (!stems?.size) return [text];
-  const out = [];
-  let plain = "";
-  for (const piece of text.split(/([A-Za-z][A-Za-z'’]*)/)) {
-    if (/^[A-Za-z]/.test(piece) && stems.has(stem(piece.replace(/’/g, "'")))) {
-      if (plain) out.push(plain);
-      plain = "";
-      out.push(el("mark", { class: className }, piece));
-    } else plain += piece;
-  }
-  if (plain) out.push(plain);
-  return out;
+/** Mark phrases in a text: what the provision lacks, or what the proposition leaves out. */
+function mark(text, phrases, kind) {
+  const wanted = phrases.map((phrase) => phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return wanted.length ? text.split(new RegExp(`((?<!\\w)(?:${wanted.join("|")})(?!\\w))`, "i")).map((piece, i) => (i % 2 ? el("mark", { class: kind }, piece) : piece)) : text;
 }
 
 export class App {
   static start() {
-    const register = new Register({ readEpub, parseAct });
     let storage = null;
-    try { storage = window.localStorage; } catch { /* Private windows can block it. The desk then lasts until the page closes. */ }
-    App.register = register;
-    App.desk = new Desk({ checker: new Checker({ register }), storage });
-    App.current = null;
-    App.desk.onChange(() => { App.showDesk(); App.refreshResult(); });
-    App.listen();
-    App.showSamples();
-    App.showDesk();
+    try { storage = window.localStorage; } catch { /* Private windows can block it. The record then lasts until the page closes. */ }
+    App.register = new Register({ readEpub, parseAct, store: window.caches });
+    App.register.tidy().catch(() => {});
+    App.desk = new Desk({ checker: new Checker({ register: App.register }), storage });
+    App.shown = [];
+    App.desk.onChange = () => { App.showRecord(); if (!$("#result").contains(document.activeElement?.closest("form"))) App.show(App.shown); };
+    $("#samples").append(...SAMPLES.map((sample) => {
+      const ahead = () => splitCitations(sample[1].replace(/^.*\|/gm, "").replace(/\n/g, ";")).forEach((citation) => App.readAhead(citation));
+      return el("li", {}, button(sample[0], () => App.useSample(sample), { class: "plain", onpointerenter: ahead, onfocus: ahead }));
+    }));
+    const form = $("#check-form");
+    form.addEventListener("submit", (event) => { event.preventDefault(); App.submit(); });
+    form.addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); App.submit(); } });
+    form.addEventListener("change", App.setMode);
+    form.addEventListener("input", () => { clearTimeout(App.pause); App.pause = setTimeout(() => App.jobs().slice(0, 6).forEach((job) => App.readAhead(job.citation, $("#as-at").value)), 250); });
+    $("#desk-filter").addEventListener("change", App.showRecord);
+    $("#export-csv").addEventListener("click", App.exportCsv);
+    $("#clear-desk").addEventListener("click", App.clear);
+    window.addEventListener("hashchange", () => { App.showView(); window.scrollTo(0, 0); });
+    window.addEventListener("popstate", App.showView);
+    App.showRecord();
+    App.showView();
   }
 
-  static listen() {
-    $("#check-form").addEventListener("submit", (event) => { event.preventDefault(); App.submit(); });
-    for (const radio of document.querySelectorAll('input[name="mode"]')) radio.addEventListener("change", App.changeMode);
-    $("#desk-filter").addEventListener("change", App.showDesk);
-    $("#export-csv").addEventListener("click", () => App.save("citecheck-record.csv", "text/csv", App.desk.toCsv()));
-    $("#export-md").addEventListener("click", () => App.save("citecheck-record.md", "text/markdown", App.desk.toMarkdown()));
-    $("#clear-desk").addEventListener("click", App.clearDesk);
-    // Ctrl or Command with Enter checks from inside a text box.
-    $("#check-form").addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); App.submit(); } });
+  /** One view at a time, named in the address, so Back and links work. */
+  static showView() {
+    const view = VIEWS.find((name) => location.hash === `#${name}`) || "check";
+    for (const name of VIEWS) $(`#${name}`).hidden = name !== view;
+    for (const link of document.querySelectorAll("nav [data-view]")) link.toggleAttribute("aria-current", link.dataset.view === view);
   }
 
-  static changeMode() {
-    const list = $('input[name="mode"]:checked').value === "list";
-    $("#one-fields").hidden = list;
-    $("#list-fields").hidden = !list;
-    $("#check-button").textContent = list ? "Check all" : "Check";
+  static go(view) {
+    if (location.hash !== `#${view}`) history.pushState(null, "", `#${view}`);
+    App.showView();
   }
 
-  static say(text) { $("#check-status").textContent = text; }
+  // Checking
+
+  static isList() { return $('[name="mode"]:checked').value === "list"; }
+
+  static setMode() {
+    $("#one-fields").hidden = App.isList();
+    $("#list-fields").hidden = !App.isList();
+  }
+
+  /** What the form asks for. In a list, each line is "proposition | citation", and a footnote with several sources is several checks. */
+  static jobs() {
+    if (!App.isList()) return $("#citation").value.trim() ? [{ claim: $("#claim").value, citation: $("#citation").value }] : [];
+    return $("#list").value.split("\n").flatMap((line) => {
+      const bar = line.lastIndexOf("|");
+      return splitCitations(line.slice(bar + 1)).map((citation) => ({ claim: line.slice(0, Math.max(bar, 0)).trim(), citation }));
+    }).slice(0, 60);
+  }
+
+  /** Fetch and index a law while the visitor is still typing or pointing at it. A failure shows when they check. */
+  static async readAhead(citation, asAt = "") {
+    const cite = parseCitation(citation);
+    if (cite.type !== "legislation" || cite.isBill || (cite.jurisdiction && cite.jurisdiction !== "Cth") || !(cite.year || cite.constitution)) return;
+    const act = await App.register.warm(cite.constitution ? "Constitution" : `${cite.title} ${cite.year}`, cite.constitution, asAt).catch(() => null);
+    if (act) (window.requestIdleCallback || setTimeout)(() => indexOf(act));
+  }
 
   static async submit() {
     if (App.busy) return;
-    const list = $('input[name="mode"]:checked').value === "list";
-    const jobs = list ? App.readList($("#list").value) : [{ claim: $("#claim").value, citation: $("#citation").value }];
-    if (!jobs.length || !jobs[0].citation.trim()) {
-      App.say(list ? "Paste at least one footnote." : "Enter a citation.");
-      $(list ? "#list" : "#citation").focus();
+    const jobs = App.jobs();
+    const say = (text) => { $("#check-status").textContent = text; };
+    if (!jobs.length) {
+      say(App.isList() ? "Enter a footnote." : "Enter a citation.");
+      $(App.isList() ? "#list" : "#citation").focus();
       return;
     }
-    await App.run(jobs, $("#as-at").value);
+    await App.run(jobs, $("#as-at").value, say);
   }
 
-  /** "Claim | citation" lines. A footnote with several sources becomes several checks. */
-  static readList(text) {
-    const jobs = [];
-    for (const line of text.split(/\n/).map((part) => part.trim()).filter(Boolean)) {
-      const bar = line.lastIndexOf("|");
-      const claim = bar > 0 ? line.slice(0, bar).trim() : "";
-      for (const citation of splitCitations(bar > 0 ? line.slice(bar + 1) : line)) jobs.push({ claim, citation });
-    }
-    return jobs.slice(0, 60);
-  }
-
-  static async run(jobs, asAt) {
+  static async run(jobs, asAt, say = () => {}) {
     App.busy = true;
-    const button = $("#check-button");
-    button.disabled = true;
+    $("#check-button").disabled = true;
+    const waiting = setTimeout(() => say("Reading the Register…"), 150);
     try {
-      let last = null;
-      for (const [index, job] of jobs.entries()) {
-        App.say(jobs.length > 1 ? `Checking ${index + 1} of ${jobs.length}…` : "Opening the Register… A long Act can take a few seconds.");
-        last = await App.desk.check({ ...job, asAt });
-      }
-      if (jobs.length > 1) {
-        const { waiting } = App.desk.counts();
-        App.say(`Checked ${jobs.length}. ${waiting} on the desk ${waiting === 1 ? "waits" : "wait"} for you.`);
-        $("#desk").scrollIntoView({ block: "start" });
-      } else {
-        App.say("");
-        App.show(last.id, true);
-      }
+      const reports = [];
+      let next = 0;
+      let done = 0;
+      await Promise.all(Array.from({ length: 6 }, async () => {
+        while (next < jobs.length) {
+          const at = next++;
+          reports[at] = await App.desk.checker.check({ ...jobs[at], asAt });
+          done += 1;
+          if (jobs.length > 1) say(`${done} of ${jobs.length} checked`);
+        }
+      }));
+      App.shown = [];
+      App.show(reports.map((report) => App.desk.add(report).id), true);
+      say("");
     } catch (error) {
       console.error(error);
-      App.say("Something in this page failed, so there is no result. Reload and try again.");
+      say("The check failed. Reload and try again.");
     } finally {
+      clearTimeout(waiting);
       App.busy = false;
-      button.disabled = false;
+      $("#check-button").disabled = false;
     }
   }
 
-  static showSamples() {
-    $("#samples").replaceChildren(...SAMPLES.map((sample) => el("li", {}, el("button", { type: "button", onclick: () => App.useSample(sample) }, sample.label))));
-  }
-
-  static useSample(sample) {
-    $('input[name="mode"][value="one"]').checked = true;
-    App.changeMode();
-    $("#claim").value = sample.claim;
-    $("#citation").value = sample.citation;
+  static useSample([, citation, claim]) {
+    $(`[name="mode"][value="${claim === undefined ? "list" : "one"}"]`).checked = true;
+    App.setMode();
+    $(claim === undefined ? "#list" : "#citation").value = citation;
+    $("#claim").value = claim || "";
     $("#as-at").value = "";
     App.submit();
   }
 
-  // The result sheet
+  // Findings
 
-  static show(id, move = false) {
-    const item = App.desk.find(id);
-    const sheet = $("#result");
-    App.current = item ? id : null;
-    sheet.hidden = !item;
-    if (!item) return;
-    sheet.replaceChildren(...App.sheet(item));
-    sheet.dataset.verdict = item.report.verdict.code;
-    if (move) {
-      sheet.focus({ preventScroll: true });
-      sheet.scrollIntoView({ block: "start" });
-    }
+  /** Show one finding, or several from a list of footnotes. */
+  static show(ids, move = false) {
+    const items = [ids].flat().map((id) => App.desk.find(id)).filter(Boolean);
+    const box = $("#result");
+    App.shown = items.map((item) => item.id);
+    box.hidden = !items.length;
+    box.replaceChildren(...items.map(App.finding));
+    if (!move || !items.length) return;
+    App.go("check");
+    box.focus({ preventScroll: true });
+    box.scrollIntoView({ block: "start" });
   }
 
-  static refreshResult() {
-    if (App.current && !App.desk.find(App.current)) App.show(null);
-    else if (App.current && !$("#result").contains(document.activeElement)) App.show(App.current);
-  }
-
-  static sheet(item) {
-    const { report } = item;
-    const { verdict } = report;
-    const matched = new Set((report.matched || []).map((word) => stem(word)));
-    for (const { quote, found } of report.quotes || []) if (found) for (const term of contentTerms(quote).keys()) matched.add(term);
-    const missing = new Set((report.missing || []).map((word) => stem(word)));
-    const words = (text) => markPhrases(text, report.figures, "absent", (piece) => markWords(piece, missing, "absent"));
+  static finding(item) {
+    const { input, verdict, location: place, source, text, elsewhere, links, notices, absent, omitted, form } = item.report;
+    const row = (label, ...content) => (content.flat(3).some(Boolean) ? el("div", {}, el("dt", {}, label), el("dd", {}, ...content)) : null);
+    const link = (url, label) => url && el("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, label);
     const [first, ...others] = verdict.reasons;
-    const claim = el("div", { class: "side claim" },
-      el("h3", {}, "You say"),
-      report.input.claim ? el("p", { class: "words" }, words(report.input.claim)) : el("p", { class: "words empty" }, "No claim given. Only the citation was checked."),
-      el("p", { class: "cited" }, report.input.citation || "No citation"));
-    const law = el("div", { class: "side law" }, el("h3", {}, report.kind === "case" ? "The source" : "The Act says"), App.lawText(report, matched));
-    return [
-      el("div", { class: "finding" }, el("h2", {}, verdict.label), el("p", { class: "meaning" }, verdict.meaning), el("p", { class: "because" }, first)),
-      el("div", { class: "compare" }, claim, el("div", { class: "tie", "aria-hidden": "true" }), law),
-      el("div", { class: "more-found" },
-        others.length ? el("ul", { class: "reasons" }, others.map((reason) => el("li", {}, reason))) : null,
-        report.elsewhere.length ? App.elsewhere(report) : null,
-        report.notices.length ? el("div", { class: "notices" }, report.notices.map((notice) => el("p", { class: notice.review ? "warn" : "" }, notice.text))) : null),
-      el("div", { class: "under" }, App.formCheck(report), App.review(item)),
-    ];
+    const similar = (reason) => reason.match(/^Similar titles: (.*)\.$/)?.[1].split("; ");
+    // A provision on another topic differs in every word, so marking the words says nothing.
+    const marks = verdict.basis === "different topic" ? [] : omitted;
+    const issues = form.issues;
+    const fixed = issues.some((issue) => issue.level === "fix");
+    return el("article", { class: "finding", "data-verdict": verdict.code, "aria-label": `${item.id}: ${verdict.label}` },
+      el("h2", {}, verdict.label), el("p", { class: "because" }, first),
+      el("dl", { class: "rows" },
+        row("Proposition", input.claim && el("p", { class: "law" }, mark(input.claim, verdict.basis === "different topic" ? [] : absent, "absent"))),
+        form.applies ? row("Citation (AGLC4)", fixed && el("p", { class: "hint" }, `Entered: ${input.citation}`),
+          el("p", { class: "line-up" }, el("span", { class: "law" }, el("i", {}, form.parts.italic), form.parts.roman), button("Copy", App.copy(form.parts), { class: "plain" })),
+          issues.map((issue) => el("p", {}, issue.message, el("span", { class: "hint" }, ` r ${issue.rule}`)))) : row("Citation", el("p", { class: "law" }, input.citation)),
+        row("Provision", text.length > 0 && [
+          el("p", { class: "hint" }, el("strong", {}, place.trail.at(-1)), place.trail.slice(0, -1).join(" / ")),
+          el("div", { class: "law law-text", tabindex: "0", role: "group", "aria-label": "Text of the provision" }, text.slice(0, 60).map((line) => App.lawLine(line, marks)), text.length > 60 && el("p", { class: "hint" }, `First 60 of ${text.length} paragraphs.`)),
+        ]),
+        row("Differences", others.filter((reason) => !similar(reason)).map((reason) => el("p", {}, reason))),
+        row("Similar titles", others.flatMap((reason) => similar(reason) || []).map((title) => el("p", { class: "law" }, title))),
+        row(elsewhere[0]?.exact ? "Quotation found at" : "Closer provision", elsewhere.map((found) => App.closer(found, item.report))),
+        row("Source", source?.registerId && el("p", {}, `${source.name}, ${source.registerId}, in force from ${niceDay(source.start)}`),
+          [link(place?.officialUrl, "Provision (official text)"), link(source?.url, "Act on the Register"), ...links.map((other) => link(other.url, other.label))].filter(Boolean).map((a) => [a, " \u2003"]),
+          notices.map((notice) => el("p", { class: notice.review ? "warn" : null }, notice.text))),
+        row("AI readings", item.readings.map((reading) => [
+          el("p", {}, el("strong", {}, `${reading.reader}: ${VERDICTS[reading.verdict].label}`), reading.verdict !== verdict.code && " (differs from the finding)"),
+          reading.quote && el("p", { class: "law" }, `“${reading.quote}”`), el("p", {}, reading.reason)])),
+        row("Decision", App.decision(item))));
   }
 
-  static lawText(report, matched) {
-    const { source, location } = report;
-    const box = el("div", { class: "statute" });
-    if (location?.trail?.length) box.append(el("ol", { class: "trail", "aria-label": "Position in the Act" }, location.trail.map((step) => el("li", {}, step))));
-    if (report.text.length) {
-      const long = report.text.length > 60;
-      const lines = report.text.slice(0, long ? 60 : undefined).map((line) => App.lawLine(line, matched));
-      box.append(el("div", { class: "lines", tabindex: "0", role: "group", "aria-label": "Text of the provision" }, lines, long ? el("p", { class: "more" }, `The first 60 of ${report.text.length} paragraphs. Open the official text for the rest.`) : null));
-    } else {
-      box.append(el("p", { class: "words empty" }, report.kind === "case" ? report.source.name : "There is no text to show."));
-    }
-    const links = [];
-    if (location?.officialUrl) links.push(el("a", { href: location.officialUrl, target: "_blank", rel: "noopener noreferrer" }, "Open this provision in the official text"));
-    if (source?.url) links.push(el("a", { href: source.url, target: "_blank", rel: "noopener noreferrer" }, "See the law on the Register"));
-    for (const link of report.links) links.push(el("a", { href: link.url, target: "_blank", rel: "noopener noreferrer" }, link.label), el("span", { class: "soft" }, link.note));
-    if (source?.registerId) links.unshift(el("span", {}, `${source.name}, compilation ${source.compilation ?? "unnumbered"}, in force from ${niceDay(source.start)}. Read ${niceDay(localDay(new Date(report.checkedAt)))}.`));
-    if (links.length) box.append(el("p", { class: "source" }, links));
-    return box;
+  static lawLine({ kind, label, text, path, opening }, omitted) {
+    return el("p", { class: `line ${kind}${opening ? " opening" : ""}`, style: `--depth: ${Math.min(Math.max(path.length, kind === "text" ? 1 : 0), 4)}` }, label && el("span", { class: "label" }, label), el("span", {}, mark(text, omitted, "omitted")));
   }
 
-  static lawLine(line, matched) {
-    const depth = Math.min(line.path?.length || 0, 4);
-    if (line.kind === "heading") return el("p", { class: "line heading" }, line.label ? `${line.label} ` : "", line.text);
-    return el("p", { class: `line ${line.kind}${line.opening ? " opening" : ""}`, "data-depth": line.label ? depth : Math.max(depth, line.kind === "text" ? 1 : 0) },
-      line.label ? el("span", { class: "label" }, line.label) : null, el("span", {}, markWords(line.text, matched, "present")));
+  static closer({ pin, heading, text }, { input, form }) {
+    const law = (form.corrected || "").replace(/\*/g, "").match(/^.*?\(Cth\)|^(?:Australian |Commonwealth )?Constitution/)?.[0];
+    return el("div", { class: "found" }, el("p", {}, el("strong", {}, `${pin} `), heading), el("p", { class: "law" }, text),
+      law && button(`Check ${pin}`, () => App.run([{ claim: input.claim, citation: `${law} ${pin}` }], input.asAt)));
   }
 
-  static elsewhere(report) {
-    const again = (found) => {
-      const cite = report.form.corrected?.replace(/\*/g, "") || report.input.citation;
-      const base = cite.match(/^(.*?\((?:Cth)\)|(?:Australian |Commonwealth )?Constitution)/)?.[1];
-      if (!base) return null;
-      return el("button", { type: "button", onclick: () => { $("#claim").value = report.input.claim; $("#citation").value = `${base} ${found.pin}`; App.submit(); } }, `Check ${found.pin}`);
-    };
-    return el("div", { class: "elsewhere" },
-      el("h3", {}, report.elsewhere[0].exact ? "Your quotation is here" : "Closer provisions in the same Act"),
-      report.elsewhere.map((found) => el("div", { class: "found" }, el("p", {}, el("strong", {}, `${found.pin} `), found.heading), el("p", { class: "snippet" }, found.text), again(found))));
-  }
-
-  static formCheck(report) {
-    const { form } = report;
-    if (!form?.applies) return null;
-    const fixes = form.issues.filter((issue) => issue.level === "fix");
-    const checks = form.issues.filter((issue) => issue.level === "check");
-    const line = (issue) => el("li", {}, issue.message, el("span", { class: "rule" }, ` AGLC4 r ${issue.rule}`));
-    const copy = el("button", { type: "button", onclick: () => App.copyCitation(form, copy) }, "Copy with italics");
-    return el("section", { class: "form", "aria-label": "Citation form" },
-      el("h3", {}, fixes.length ? `Citation form: ${fixes.length} to fix` : "Citation form: nothing to fix"),
-      el("p", { class: "corrected" }, el("i", {}, form.parts.italic), form.parts.roman, "."),
-      copy,
-      fixes.length ? el("ul", { class: "fixes" }, fixes.map(line)) : null,
-      checks.length ? el("details", {}, el("summary", {}, `${checks.length} to check yourself`), el("ul", {}, checks.map(line))) : null);
-  }
-
-  static async copyCitation(form, button) {
-    const plain = `${form.parts.italic}${form.parts.roman}`;
-    const html = el("p", {}, el("i", {}, form.parts.italic), form.parts.roman).innerHTML;
-    try {
-      if (window.ClipboardItem && navigator.clipboard?.write) {
-        await navigator.clipboard.write([new ClipboardItem({ "text/plain": new Blob([plain], { type: "text/plain" }), "text/html": new Blob([html], { type: "text/html" }) })]);
-      } else await navigator.clipboard.writeText(plain);
-      button.textContent = "Copied";
-    } catch {
-      button.textContent = "Copying is blocked. Select the text instead.";
-    }
-    setTimeout(() => { button.textContent = "Copy with italics"; }, 2500);
-  }
-
-  // A person's review
-
-  static review(item) {
-    const { report, readings, decision } = item;
-    const box = el("section", { class: "review", "aria-label": "Your review" }, el("h3", {}, decision ? "Decided" : App.desk.needsReview(item) ? "This needs a person" : "Your review"));
-    // A notice is already shown beside the finding. Point to it here instead of repeating it.
-    const shown = new Set(report.notices.map((notice) => notice.text));
-    const points = report.verdict.review.filter((point) => !shown.has(point));
-    if (points.length < report.verdict.review.length) points.push("Read the notice about this text above.");
-    if (!decision && points.length) box.append(el("ul", {}, points.map((point) => el("li", {}, point))));
-    for (const reading of readings) {
-      box.append(el("div", { class: "reading" },
-        el("p", {}, el("strong", {}, `${reading.reader} read it as: ${VERDICTS[reading.verdict].label.toLowerCase()}`)),
-        reading.quote ? el("blockquote", {}, reading.quote) : null,
-        el("p", {}, reading.reason),
-        el("p", { class: "soft" }, reading.verdict === report.verdict.code ? "An AI model's opinion. It agrees with the check." : "An AI model's opinion. It differs from the check, so a person should decide.")));
-    }
-    if (decision) {
-      box.append(
-        el("p", { class: "decision", "data-verdict": decision.verdict }, el("strong", {}, VERDICTS[decision.verdict].label), ` by ${decision.by}, ${niceDay(localDay(new Date(decision.at)))}`),
-        decision.note ? el("p", {}, decision.note) : null,
-        decision.verdict !== report.verdict.code ? el("p", { class: "soft" }, `The check found: ${report.verdict.label.toLowerCase()}. Both are kept in the record.`) : "",
-        el("button", { type: "button", onclick: () => { App.desk.undecide(item.id); App.show(item.id); } }, "Reopen"));
-      return box;
-    }
-    const error = el("p", { class: "status", role: "status" });
-    const form = el("form", { class: "decide", novalidate: true },
-      el("fieldset", {}, el("legend", {}, "After reading the source, I find the claim"),
-        Object.values(VERDICTS).map((verdict) => el("label", {}, el("input", { type: "radio", name: `decide-${item.id}`, value: verdict.code }), ` ${verdict.label}`))),
-      el("label", { for: `by-${item.id}` }, "Your name or initials"), el("input", { id: `by-${item.id}`, type: "text", maxlength: "60", autocomplete: "name" }),
-      el("label", { for: `note-${item.id}` }, "Note ", el("span", { class: "soft" }, "(optional)")), el("textarea", { id: `note-${item.id}`, rows: "2", maxlength: "1000" }),
-      el("button", { type: "submit" }, "Record my decision"), error);
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const result = App.desk.decide(item.id, { verdict: form.querySelector("input[type=radio]:checked")?.value, by: form.querySelector(`#by-${item.id}`).value, note: form.querySelector("textarea").value });
-      if (!result.ok) {
-        error.textContent = result.reason;
-        (result.field === "by" ? form.querySelector(`#by-${item.id}`) : form.querySelector("input[type=radio]"))?.focus();
-        return;
+  static copy({ italic, roman }) {
+    return async ({ target }) => {
+      const html = el("p", {}, el("i", {}, italic), roman).innerHTML;
+      try {
+        await navigator.clipboard.write([new ClipboardItem(Object.fromEntries([["text/plain", italic + roman], ["text/html", html]].map(([type, body]) => [type, new Blob([body], { type })])))]);
+        target.textContent = "Copied";
+      } catch {
+        target.textContent = "Blocked by the browser";
       }
-      App.show(item.id);
-      $("#result .review")?.scrollIntoView({ block: "nearest" });
-    });
-    box.append(form);
-    return box;
+      setTimeout(() => { target.textContent = "Copy"; }, 2500);
+    };
   }
 
-  // The desk
+  // A person's decision
 
-  static showDesk() {
+  static decision(item) {
+    const { decision, id, report } = item;
+    const ask = report.text.length > 0 && report.input.claim && button("Ask the AI readers", () => App.askReaders(id));
+    if (decision) {
+      return [el("p", {}, el("strong", { class: "decided", "data-verdict": decision.verdict }, VERDICTS[decision.verdict].label), ` – ${decision.by}, ${niceDay(decision.at)}`), el("p", {}, decision.note),
+        el("p", { class: "line-up" }, button("Change decision", () => App.desk.decide(id, null)), ask)];
+    }
+    const field = (name, label, control) => el("label", { class: name }, label, control);
+    const status = el("p", { class: "warn", role: "status" });
+    const form = el("form", {
+      class: "decide", novalidate: true, onsubmit: (event) => {
+        event.preventDefault();
+        const values = Object.fromEntries(new FormData(form));
+        App.initials = values.by;
+        document.activeElement?.blur();
+        const result = App.desk.decide(id, values);
+        if (!result.ok) { status.textContent = result.reason; form.elements[result.field]?.focus(); }
+      },
+    },
+    field("verdict", "Finding", el("select", { name: "verdict" }, el("option", { value: "" }, "Choose"), Object.values(VERDICTS).map(({ code, label }) => el("option", { value: code }, label)))),
+    field("by", "Initials", el("input", { type: "text", name: "by", maxlength: "60", autocomplete: "off", value: App.initials })),
+    field("note", "Note", el("input", { type: "text", name: "note", maxlength: "1000", autocomplete: "off" })),
+    el("button", { type: "submit" }, "Record"), status);
+    return [report.verdict.review.filter((text) => !report.notices.some((notice) => notice.text === text)).map((text) => el("p", {}, text)), form, ask && el("p", {}, ask)];
+  }
+
+  static askReaders(id) {
+    App.go("assistant");
+    const box = $("#ns-input");
+    if (!box) return;
+    box.value = `Read check ${id} with both readers.`;
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    box.focus();
+  }
+
+  // The record
+
+  static showRecord() {
     const { total, waiting, decided } = App.desk.counts();
     const filter = $("#desk-filter").value;
-    const items = App.desk.items.filter((item) => filter === "all" || (filter === "waiting" ? App.desk.needsReview(item) : item.decision));
-    $("#desk-summary").textContent = total ? `${total} checked. ${waiting} waiting for a person. ${decided} decided.` : "Nothing checked yet. Each check you run is kept here until you clear it.";
-    const badge = $("#nav-waiting");
-    badge.hidden = !waiting;
-    badge.textContent = waiting;
-    badge.setAttribute("aria-label", `${waiting} waiting`);
-    for (const id of ["#export-csv", "#export-md", "#clear-desk", "#desk-filter"]) $(id).disabled = !total;
-    $("#desk-list").replaceChildren(...items.map(App.deskRow));
-    if (App.desk.storageFull) $("#desk-summary").textContent += " This browser's storage is full, so new checks will be lost when you close the page.";
+    $("#desk-summary").textContent = `${total ? `${total} checked. ${waiting} to review. ${decided} decided.` : "No checks yet."}${App.desk.storageFull ? " Browser storage is full. New checks will not be kept." : ""}`;
+    $("#nav-count").textContent = total ? `(${total})` : "";
+    $("#desk-tools").hidden = !total;
+    $("#desk-list").replaceChildren(...App.desk.items.filter((item) => filter === "all" || (filter === "waiting" ? App.desk.needsReview(item) : item.decision)).map((item) => {
+      const { id, report: { verdict, input }, decision } = item;
+      return el("li", { "data-verdict": verdict.code },
+        el("button", { class: "open", type: "button", onclick: () => App.show(id, true) },
+          el("strong", {}, verdict.label), el("span", { class: "law" }, input.citation), el("span", { class: "state" }, decision ? `${VERDICTS[decision.verdict].label} – ${decision.by}` : App.desk.needsReview(item) && "To review"), input.claim && el("span", { class: "hint" }, input.claim)),
+        button("Remove", () => App.desk.remove(id), { class: "plain", "aria-label": `Remove ${input.citation}` }));
+    }));
   }
 
-  static deskRow(item) {
-    const { report, decision } = item;
-    const state = decision ? `${VERDICTS[decision.verdict].label}, decided by ${decision.by}` : App.desk.needsReview(item) ? "Waiting for a person" : "No review needed";
-    return el("li", { "data-verdict": report.verdict.code },
-      el("button", { class: "open", type: "button", onclick: () => App.show(item.id, true) },
-        el("span", { class: "row-verdict" }, report.verdict.label),
-        el("span", { class: "row-cite" }, report.input.citation),
-        report.input.claim ? el("span", { class: "row-claim" }, report.input.claim) : null,
-        el("span", { class: decision ? "row-state done" : "row-state" }, state)),
-      el("button", { class: "drop", type: "button", "aria-label": `Remove ${report.input.citation}`, onclick: () => App.desk.remove(item.id) }, "Remove"));
+  static clear({ target }) {
+    const sure = target.textContent !== "Clear";
+    target.textContent = sure ? "Clear" : "Clear all checks?";
+    if (sure) App.desk.remove();
+    else setTimeout(() => { target.textContent = "Clear"; }, 4000);
   }
 
-  static clearDesk() {
-    const button = $("#clear-desk");
-    if (button.dataset.sure) {
-      delete button.dataset.sure;
-      button.textContent = "Clear desk";
-      App.desk.clear();
-      return;
-    }
-    button.dataset.sure = "yes";
-    button.textContent = "Clear all, including decisions?";
-    setTimeout(() => { delete button.dataset.sure; button.textContent = "Clear desk"; }, 4000);
-  }
-
-  static save(name, type, body) {
-    const url = URL.createObjectURL(new Blob([body], { type: `${type};charset=utf-8` }));
-    const link = el("a", { href: url, download: name });
-    document.body.append(link);
-    link.click();
-    link.remove();
+  static exportCsv() {
+    const url = URL.createObjectURL(new Blob([App.desk.toCsv()], { type: "text/csv;charset=utf-8" }));
+    el("a", { href: url, download: "citecheck-record.csv" }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }
 
 // Node tests import this file without a page.
-if (typeof document !== "undefined" && document.querySelector("#check-form")) App.start();
+if (typeof document !== "undefined" && $("#check-form")) App.start();

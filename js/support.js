@@ -1,28 +1,24 @@
-// Compares a claim with the provision it cites and gives one of four verdicts.
-//
-// This is a text comparison, not legal reasoning, and it is built to under-claim: it says
-// "directly supported" only when the provision's own words carry the claim, and sends
-// everything it is unsure about to a person.
-
+// Compares a proposition with the provision it cites. This is a comparison of wording, not legal
+// reasoning, and it under-claims: what it is unsure of goes to a person.
 import { follow } from "./follow.js";
+import { units, wordFor } from "./statute.js";
 
 export const VERDICTS = {
-  direct: { code: "direct", label: "Directly supported", meaning: "The provision's own words say this." },
-  inferred: { code: "inferred", label: "Inferred", meaning: "Not confirmed. The provision is on this topic, but the claim differs from its words in ways that can change the meaning. See the reasons." },
-  no_basis: { code: "no_basis", label: "No basis found", meaning: "The cited provision does not exist, or its words do not say this." },
-  unverifiable: { code: "unverifiable", label: "Cannot verify", meaning: "This page cannot read the source, so it gives no verdict on it." },
+  direct: { code: "direct", label: "Directly supported", meaning: "The proposition follows the wording of the provision." },
+  inferred: { code: "inferred", label: "Inferred", meaning: "Not confirmed. The proposition departs from the wording of the provision." },
+  no_basis: { code: "no_basis", label: "No basis found", meaning: "The law or pinpoint does not exist, or the provision does not say this." },
+  unverifiable: { code: "unverifiable", label: "Cannot verify", meaning: "The source could not be read. No finding is made." },
 };
-const RANK = { no_basis: 0, inferred: 1, direct: 2 };
-const lower = (a, b) => (RANK[a] <= RANK[b] ? a : b);
+const RANK = ["no_basis", "inferred", "direct"];
 
 const STOP = new Set(("a an the of to in on at by for with from as and or if is are was were be been being it its this that these those there their they he she his her them which who whom whose what when where how than then so such any all each every some no not nor only also into onto within out up about over under after before between during through per via do does did done has have had having will would should could must shall may might can cannot being other others another same own "
   + "section sections subsection subsections paragraph paragraphs part parts act acts law laws provision provisions regulation regulations clause clauses schedule cth commonwealth states state stated provides provide provided says say said requires require required obliged obligation obligations duty duties mandatory permits permitted allows allowed prohibits prohibited entitled according pursuant accordance").split(/\s+/));
 
-const UNITS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const SMALL = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
-export const NUMBER_WORDS = { ...UNITS, ...TENS };
+export const NUMBER_WORDS = { ...SMALL, ...TENS };
 for (const [tens, value] of Object.entries(TENS)) {
-  for (const [unit, small] of Object.entries(UNITS)) if (small < 10) NUMBER_WORDS[`${tens}-${unit}`] = value + small;
+  for (const [unit, small] of Object.entries(SMALL)) if (small < 10) NUMBER_WORDS[`${tens}-${unit}`] = value + small;
 }
 const MEASURE = "business days?|working days?|calendar days?|hours?|days?|weeks?|months?|years?|penalty units?|per cent|percent|%|members?|employees?|persons?|senators?|judges?|justices?";
 
@@ -124,9 +120,6 @@ const unitOf = (word) => (word ? word.replace(/percent|%/, "per cent").replace(/
 const FORBIDS = /\b(must not|may not|cannot|can not|shall not|prohibit\w*|not permitted|not allowed|forbidden|unlawful|illegal|commits an offence|contravenes?|is an offence)\b/;
 const OBLIGES = /\b(must(?! not)|shall(?! not)|is required to|are required to|required to|requires?|obliged|obligation|duty|mandatory|has to|have to|needs? to)\b/;
 const PERMITS = /\b(may(?! not)|can(?! not)|is permitted|are permitted|is allowed|discretion|entitled|is able to)\b/;
-const NEGATES = /\b(not|no|never|neither|nor|without|unless|except|excluding|cannot)\b/;
-const DENIES = /\b(not|no|never|neither|nor|cannot|need not|nothing)\b/;
-const CONDITIONS = /\b(unless|except|subject to|provided that|other than|does not apply|do not apply|if|only if|to the extent that)\b/g;
 const TIMING = /\b(as soon as (?:is )?(?:reasonably )?practicable(?: after [^,.;]{1,80})?|immediately|promptly|forthwith|without delay|within [^,.;]{1,60}|before the end of [^,.;]{1,60}|not later than [^,.;]{1,60})/;
 
 const forceOf = (text) => {
@@ -134,264 +127,154 @@ const forceOf = (text) => {
   return { forbids: FORBIDS.test(plain), obliges: OBLIGES.test(plain), permits: PERMITS.test(plain) };
 };
 
-/** Who must, must not or may do something: the words just before the verb. */
-function bearers(text) {
-  const found = [];
-  for (const match of normalise(text).matchAll(/([^.;:,()]{2,90}?)\s+(?:must|shall|may|is required to|are required to|has to|have to|can|cannot)\b/g)) {
-    const phrase = match[1].split(/\b(?:that|which|who|if|and|or|unless|when|where)\b/).pop().trim();
-    const terms = [...contentTerms(phrase).keys()];
-    if (terms.length && terms.length <= 6) found.push({ text: phrase, terms });
+const textOf = (lines) => lines.filter((line) => line.kind !== "heading").map((line) => line.text).join(" ");
+const clip = (text, most = 110) => (text.length > most ? `${text.slice(0, most - 3)}…` : text);
+const listed = (words, most) => words.slice(0, most).map((word) => `“${clip(word)}”`).join(", ");
+
+/** Every rule of the Act with its words, made once. rare() weighs a word by how seldom the Act uses it. */
+const INDEXES = new WeakMap();
+export function indexOf(act) {
+  if (!INDEXES.has(act)) {
+    const seen = new Map();
+    const rules = act.provisions.flatMap(units).map((unit) => ({ ...unit, text: textOf(unit.lines), terms: contentTerms(textOf(unit.lines)) }));
+    for (const { terms } of rules) for (const term of terms.keys()) seen.set(term, (seen.get(term) || 0) + 1);
+    INDEXES.set(act, { rules, rare: (term) => Math.log(1 + rules.length / (1 + (seen.get(term) || 0))) });
   }
-  return found;
+  return INDEXES.get(act);
 }
-// "An APP entity" and "the entity" are the same person; "the Commissioner" is not.
-const sameBearer = (a, b) => a.terms.at(-1) === b.terms.at(-1) || a.terms.every((term) => b.terms.includes(term)) || b.terms.every((term) => a.terms.includes(term));
+
+/** The share of the wanted words that are present, with rare words counting for more. */
+function overlap(wanted, present, rare) {
+  let have = 0;
+  let all = 0;
+  for (const term of wanted.keys()) {
+    all += rare(term);
+    if (present.has(term)) have += rare(term);
+  }
+  return all ? have / all : 0;
+}
 
 /** Group lines into rules: one for each subsection or definition, and one for a section without them. */
 function rulesOf(lines) {
   const rules = new Map();
   for (const line of lines) {
-    const key = line.definition ? `def:${line.definition}` : /^\d/.test(line.path?.[0] || "") ? line.path[0] : "";
+    const key = line.definition ? `def:${line.definition}` : /^\d/.test(line.path[0] || "") ? line.path[0] : "";
     if (!rules.has(key)) rules.set(key, []);
     rules.get(key).push(line);
   }
   return [...rules.values()];
 }
 
-/** Say what stops a claim from following the text, most telling first. */
+/** What stops a proposition from following the text. Figures, "must" and "may" have their own checks. */
+function explain({ extra, absent = extra, order, left }) {
+  const added = [...new Set(absent)].filter((word) => !/^[$\d]/.test(word) && !COUNTED.test(word) && !FORCE_WORD.test(word));
+  const gone = left.filter((words) => !FORCE_WORD.test(words));
+  return [
+    added.length ? `Not in the provision: ${listed(added, 6)}.` : absent.length < extra.length ? "Some words appear only in the section heading." : "",
+    order ? "Same words, different order or rule. Check who must act and which figure applies." : "",
+    gone.length ? `Omitted: ${listed(gone, 3)}.` : "",
+  ].filter(Boolean);
+}
 const FORCE_WORD = /^(?:must|shall|may)$/i;
 
-function explain({ extra, absent = extra, order, left }) {
-  const reasons = [];
-  // Figures and "must" or "may" have their own checks, which say more.
-  const added = [...new Set(absent)].filter((word) => !/^[$\d]/.test(word) && !COUNTED.test(word) && !FORCE_WORD.test(word));
-  if (added.length) reasons.push(`Not in the provision: ${added.slice(0, 6).map((word) => `“${word}”`).join(", ")}.`);
-  if (!added.length && absent.length < extra.length) reasons.push("Some of your words are only in the section's heading.");
-  if (order) reasons.push("The provision has the same words in a different order or in a different rule. Check who does what, and which figure goes with which rule.");
-  const gone = left.filter((words) => !FORCE_WORD.test(words));
-  if (gone.length) reasons.push(`You leave out: ${gone.slice(0, 3).map((words) => `“${clip(words)}”`).join(", ")}.`);
-  return reasons;
-}
-
-/** How often each word appears across the Act, so common words count for less. */
-export function weigh(act, units) {
-  if (act.weights) return act.weights;
-  const seen = new Map();
-  let total = 0;
-  for (const provision of act.provisions) {
-    for (const unit of units(provision)) {
-      total += 1;
-      for (const term of contentTerms(textOf(unit.lines)).keys()) seen.set(term, (seen.get(term) || 0) + 1);
-    }
-  }
-  const weights = (term) => Math.log(1 + total / (1 + (seen.get(term) || 0)));
-  Object.defineProperty(act, "weights", { value: weights, enumerable: false });
-  return weights;
-}
-
-const textOf = (lines) => lines.filter((line) => line.kind !== "heading").map((line) => line.text).join(" ");
-
-function overlap(terms, text, weights) {
-  const present = contentTerms(text);
-  let have = 0;
-  let all = 0;
-  const matched = [];
-  const missing = [];
-  for (const [term, word] of terms) {
-    const weight = weights(term);
-    all += weight;
-    if (present.has(term)) { have += weight; matched.push(word); } else missing.push(word);
-  }
-  return { share: all ? have / all : 0, matched, missing };
+/** "Must", "must not" and "may" are different law. */
+function compareForce(says, law) {
+  if (says.forbids && !law.forbids) return law.permits && !law.obliges ? ["no_basis", "The proposition states a prohibition. The provision is permissive."] : ["inferred", "The proposition states a prohibition. The provision does not."];
+  if (says.obliges && !law.obliges) return !law.forbids && law.permits ? ["no_basis", "The proposition says “must”. The provision says “may”."] : ["inferred", "The proposition states an obligation. The provision is not expressed as one."];
+  if (says.permits && !says.obliges && !law.permits && (law.obliges || law.forbids)) return ["inferred", "The proposition says “may”. The provision is mandatory."];
+  return null;
 }
 
 /**
- * Compare a claim with located text.
+ * Compare a proposition with located text.
  *
- * :param claim: What the writer says the law provides.
  * :param located: A "found" result from statute.locate().
- * :param act: The parsed Act, to find where the words really are.
- * :param units: statute.units.
- * :return: {verdict, basis, reasons, review, matched, missing, quotes, figures, elsewhere, share}.
+ * :return: {verdict, basis, reasons, review, absent, omitted, elsewhere}. absent are the
+ *   proposition's words that the provision lacks, omitted the provision's words left out.
  */
-export function assess(claim, located, act, units) {
-  const weights = weigh(act, units);
-  const operative = located.lines.filter((line) => line.kind !== "heading");
-  const text = `${textOf(located.lines)}`;
+export function assess(claim, located, act) {
+  const { rare } = indexOf(act);
+  const lines = located.lines.filter((line) => line.kind !== "heading");
+  const text = textOf(lines);
   const { quotes, rest } = readQuotes(claim);
-  const reasons = [];
-  const review = [];
-  let verdict = "direct";
-  let basis = "";
-
-  // 1. Quoted words must be there, exactly.
-  const checked = quotes.map((quote) => ({ quote, found: quoteAppears(quote, text) }));
-  const lost = checked.filter((item) => !item.found);
-  if (checked.length && !lost.length) {
-    basis = "verbatim";
-    reasons.push(checked.length === 1 ? "The quoted words appear in the cited provision exactly." : `All ${checked.length} quotations appear in the cited provision exactly.`);
-  }
-  for (const item of lost) {
-    verdict = "no_basis";
-    basis = "quotation missing";
-    reasons.push(`The quoted words “${clip(item.quote)}” do not appear in the cited provision.`);
-  }
-
-  // 2. The claim's own words, outside the quotations.
-  const terms = contentTerms(quotes.length ? rest : claim);
-  const whole = overlap(terms, `${located.heading || ""} ${text}`, weights);
-  let share = whole.share;
-  let single = 0;
-  for (const provision of located.provisions || [located.provision]) {
-    for (const unit of units({ ...provision, lines: operative.filter((line) => !line.section || line.section === provision.number) })) {
-      single = Math.max(single, overlap(terms, textOf(unit.lines), weights).share);
-    }
-  }
-  const enough = terms.size >= 3;
-  const groups = (located.provisions || [located.provision]).flatMap((provision) => rulesOf(operative.filter((line) => !line.section || line.section === provision.number)));
+  const own = quotes.length ? rest : claim;
+  const terms = contentTerms(own);
+  if (!quotes.length && !terms.size) return { verdict: "unverifiable", basis: "nothing to compare", reasons: ["The proposition has no words that can be compared with the provision."], review: ["Read the provision and decide."], absent: [], omitted: [], elsewhere: [] };
+  const provisions = located.provisions || [located.provision];
+  const groups = provisions.flatMap(({ number }) => rulesOf(lines.filter((line) => !line.section || line.section === number)));
   const path = follow(claim, groups, located.heading || "", quotes.length > 0);
-  if (!quotes.length) {
-    if (!terms.size) {
-      return { verdict: "unverifiable", basis: "nothing to compare", reasons: ["The claim has no words this page can compare with the provision."], review: ["Read the provision and decide yourself."], matched: [], missing: [], quotes: checked, elsewhere: [], share: 0 };
-    }
-    if (path.follows) {
-      basis = "close wording";
-      reasons.push("The claim follows the provision's own words, in the same order, and leaves out nothing that changes them.");
-    } else if (Math.max(share, single) >= 0.4) {
-      verdict = lower(verdict, "inferred");
-      basis = path.extra.length ? "words added" : path.order ? "order differs" : path.left.length ? "words left out" : "partial wording";
-      reasons.push(...explain(path));
-      if (!reasons.length) reasons.push(enough ? "The provision is on this topic, but it does not say this in so many words." : "The claim is too short to compare with confidence.");
-    } else {
-      verdict = "no_basis";
-      basis = "different topic";
-      reasons.push("The provision uses few of the claim's words.");
-    }
-  } else if (!lost.length && terms.size && !path.follows && !path.short) {
-    verdict = lower(verdict, "inferred");
-    basis = "quotation only";
-    reasons.push("The quotation is exact. Your own words around it need checking.", ...explain(path));
-  }
-  // 3. Every amount and period must be in the text.
-  const figures = [];
+  const share = overlap(terms, contentTerms(`${located.heading || ""} ${text}`), rare);
+  const findings = [];
+  const find = (verdict, basis, ...reasons) => findings.push({ verdict, basis, reasons });
+
+  // Every amount and period must be in the text, and every quotation, exactly.
   const has = readNumbers(text);
-  for (const number of readNumbers(quotes.length ? rest : claim)) {
-    const match = has.find((item) => item.value === number.value && (!number.unit || !item.unit || item.unit === number.unit));
-    if (match) continue;
-    figures.push(number.text);
-    verdict = "no_basis";
-    basis = "figure missing";
-    const timing = /hour|day|week|month|year/.test(number.unit || "") ? normalise(text).match(TIMING) : null;
-    reasons.unshift(`The claim says “${number.text}”. The cited provision has no such figure${timing ? `; its own timing words are “${clip(timing[0])}”` : ""}.`);
+  const figures = readNumbers(own).filter((number) => !has.some((item) => item.value === number.value && (!number.unit || !item.unit || item.unit === number.unit)));
+  for (const { text: figure, unit } of figures) {
+    const timing = /hour|day|week|month|year/.test(unit || "") ? normalise(text).match(TIMING) : null;
+    find("no_basis", "figure missing", `“${figure}” is not in the provision.${timing ? ` It says “${clip(timing[0])}”.` : ""}`);
+  }
+  const lost = quotes.filter((quote) => !quoteAppears(quote, text));
+  for (const quote of lost) find("no_basis", "quotation missing", `Quotation not found in the provision: “${clip(quote)}”.`);
+  const force = compareForce(forceOf(own), forceOf(text));
+  if (force) find(force[0], "different force", force[1]);
+
+  if (quotes.length) {
+    if (!lost.length) find("direct", "verbatim", quotes.length === 1 ? "The quotation is exact." : `All ${quotes.length} quotations are exact.`);
+    if (!lost.length && terms.size && !path.follows && !path.short) find("inferred", "quotation only", "The words around the quotation are not confirmed.", ...explain(path));
+  } else if (path.follows) find("direct", "close wording", "Follows the wording of the provision. No condition, exception or figure is omitted.");
+  else if (share >= 0.4) {
+    const why = explain(path);
+    find("inferred", path.extra.length ? "words added" : path.order ? "order differs" : path.left.length ? "words left out" : "partial wording", ...(why.length || findings.length ? why : [terms.size >= 3 ? "Related provision. The proposition is not stated in these terms." : "The proposition is too short to compare."]));
+  } else find("no_basis", "different topic", "The provision has few words in common with the proposition.", ...explain({ ...path, order: false, left: [] }));
+
+  // Another subsection in the same citation can cut this one down.
+  const limit = groups.length > 1 && groups.map((rule) => normalise(textOf(rule))).find((other) => /^however\b|\b(?:does|do) not apply\b/.test(other));
+  if (findings.every((item) => item.verdict === "direct")) {
+    if (limit) find("inferred", "limited elsewhere", `Qualified by another subsection: “${clip(limit)}”.`);
+    if (located.wide) find("inferred", "too broad", "The pinpoint is too broad to identify the section relied on.");
   }
 
-  // 4. "Must", "must not" and "may" are different law.
-  const says = forceOf(quotes.length ? rest : claim);
-  const law = forceOf(text);
-  if (says.forbids && !law.forbids) {
-    verdict = lower(verdict, law.permits && !law.obliges ? "no_basis" : "inferred");
-    basis = "different force";
-    reasons.push(law.permits && !law.obliges ? "The claim is a prohibition. The provision only says what someone may do." : "The claim is a prohibition. The provision's words are not.");
-  } else if (says.obliges && !law.obliges && !law.forbids && law.permits) {
-    verdict = "no_basis";
-    basis = "different force";
-    reasons.unshift("The claim says “must”. The provision only says “may”.");
-  } else if (says.obliges && !law.obliges) {
-    verdict = lower(verdict, "inferred");
-    if (basis !== "figure missing" && basis !== "different topic") basis = "different force";
-    reasons.push("The claim states an obligation. The provision's words do not put it that way.");
-  } else if (says.permits && !says.obliges && !law.permits && (law.obliges || law.forbids)) {
-    verdict = lower(verdict, "inferred");
-    basis = "different force";
-    reasons.push("The claim says “may”. The provision is mandatory.");
-  }
-
-  // Same words, different person: "the Commissioner must give the entity a statement".
-  const who = bearers(quotes.length ? rest : claim);
-  const whoInLaw = bearers(text);
-  if (verdict === "direct" && who.length && whoInLaw.length && !who.some((a) => whoInLaw.some((b) => sameBearer(a, b)))) {
-    verdict = "inferred";
-    basis = "different person";
-    reasons.unshift(`The claim puts this on “${who[0].text}”. The provision puts it on “${whoInLaw[0].text}”.`);
-  }
-
-  // 5. The citation covers several subsections, and another one cuts this one down.
-  if (verdict === "direct" && groups.length > 1) {
-    const limit = groups.map((lines) => normalise(textOf(lines))).find((other) => /^however\b|\b(?:does|do) not apply\b/.test(other));
-    if (limit) {
-      verdict = "inferred";
-      basis = "limited elsewhere";
-      reasons.push(`Another subsection limits this one: “${clip(limit)}”.`);
-    }
-  }
-  // An exact quotation proves the words are there. The words around it can still turn them round.
-  if (verdict === "direct" && basis === "verbatim") {
-    const around = normalise(claim);
-    if (DENIES.test(normalise(rest)) && !DENIES.test(normalise(text))) {
-      verdict = "inferred";
-      basis = "turned round";
-      reasons.push("The quotation is exact, but your own words around it are negative and the provision is not.");
-    } else if (law.forbids && !FORBIDS.test(around) && !DENIES.test(around)) {
-      verdict = "inferred";
-      basis = "turned round";
-      reasons.push("The quotation is exact, but the provision forbids this and your claim does not say so.");
-    }
-  }
-  if (located.wide && verdict === "direct") {
-    verdict = "inferred";
-    reasons.push("The citation points to a whole part, so a reader cannot tell which section says this.");
-  }
-
-  if (basis === "different topic" && whole.missing.length) reasons.push(`Not in the provision: ${whole.missing.slice(0, 8).map((word) => `“${word}”`).join(", ")}.`);
-
-  // 6. Where the words really are, when they are not here.
-  const elsewhere = verdict === "direct" ? [] : findElsewhere({ claim, quotes: lost.map((item) => item.quote), terms, share: Math.max(share, single), act, units, weights, located, numbers: readNumbers(claim) });
-
-  if (verdict === "inferred") review.push("Whether the provision supports the claim is a legal judgment. Read it and decide.");
-  if (verdict === "direct" && basis === "close wording") review.push("The match is on wording, not meaning. Read the provision once before you rely on it.");
-  if (verdict === "no_basis") review.push(elsewhere.length ? "The pinpoint looks wrong. Check the suggested provision." : "Read the provision before you drop the claim: it may use other words for the same thing.");
-  return { verdict, basis, reasons, review, matched: whole.matched, missing: whole.missing, quotes: checked, figures, elsewhere, share: Math.round(share * 100) / 100 };
+  findings.sort((a, b) => RANK.indexOf(a.verdict) - RANK.indexOf(b.verdict));
+  const { verdict, basis } = findings[0];
+  const elsewhere = verdict === "direct" ? [] : findElsewhere(act, { claim, quotes: lost, terms, share, skip: located.lines });
+  const review = { inferred: ["Read the provision and decide."], direct: basis === "close wording" ? ["Wording matched. Meaning is not assessed."] : [], no_basis: [elsewhere.length ? "Check the suggested provision." : "Read the provision: it may use other words for the same thing."] }[verdict];
+  return { verdict, basis, reasons: findings.filter((item) => item.verdict !== "direct" || verdict === "direct" || item.basis === "verbatim").flatMap((item) => item.reasons), review, absent: [...new Set([...figures.map((item) => item.text), ...(path.absent || [])])], omitted: path.left, elsewhere };
 }
 
-const clip = (text) => (text.length > 110 ? `${text.slice(0, 107)}…` : text);
+/** The provisions closest to a proposition, when its citation gives nothing to compare it with. */
+export function closest(claim, act) {
+  const { quotes, rest } = readQuotes(claim);
+  return findElsewhere(act, { claim, quotes, terms: contentTerms(quotes.length ? rest : claim) });
+}
 
-/** Look through the rest of the Act for a provision that fits better than the one cited. */
-export function findElsewhere({ claim = "", quotes = [], terms, share = 0, act, units, weights, located, numbers = [] }) {
+/** Look through the Act for a provision that fits better than the one cited. */
+function findElsewhere(act, { claim, quotes, terms, share = 0, skip = [] }) {
+  const { rules, rare } = indexOf(act);
+  const shown = new Set(skip.filter((line) => !line.opening).map((line) => `${line.label}${line.text}`));
+  const numbers = readNumbers(claim);
   const found = [];
-  const shown = new Set((located?.lines || []).filter((line) => !line.opening).map((line) => `${line.label}${line.text}`));
-  for (const provision of act.provisions) {
-    for (const unit of units(provision)) {
-      const text = textOf(unit.lines);
-      if (quotes.length) {
-        if (quotes.every((quote) => quoteAppears(quote, text))) found.push({ provision, unit, score: 2, exact: true });
-        continue;
-      }
-      // Skip what the citation already covers.
-      if (terms.size < 3 || unit.lines.every((line) => shown.has(`${line.label}${line.text}`))) continue;
-      const fit = overlap(terms, text, weights).share;
-      const figures = numbers.length ? numbers.filter((n) => readNumbers(text).some((item) => item.value === n.value)).length / numbers.length : 1;
-      const score = fit * (0.7 + 0.3 * figures);
-      if (score >= 0.6 && score >= share + 0.15) found.push({ provision, unit, score, exact: false });
-    }
+  for (const rule of rules) {
+    if (quotes.length) { if (quotes.every((quote) => quoteAppears(quote, rule.text))) found.push({ rule, score: 2 }); continue; }
+    if (terms.size < 3) break;
+    const fit = overlap(terms, rule.terms, rare);
+    if (fit < 0.6 || rule.lines.every((line) => shown.has(`${line.label}${line.text}`))) continue;
+    const here = numbers.length ? readNumbers(rule.text) : [];
+    const score = fit * (numbers.length ? 0.7 + 0.3 * (numbers.filter((n) => here.some((item) => item.value === n.value)).length / numbers.length) : 1);
+    if (score >= 0.6 && score >= share + 0.15) found.push({ rule, score });
   }
-  // A provision whose words the claim follows comes first. Of two equal fits, the shorter wins.
-  if (claim) for (const item of found.sort((a, b) => b.score - a.score).slice(0, 12)) if (follow(claim, rulesOf(item.unit.lines), item.provision.heading).follows) item.score += 1;
-  found.sort((a, b) => b.score - a.score || textOf(a.unit.lines).length - textOf(b.unit.lines).length);
-  return found.slice(0, 3).map(({ provision, unit, score, exact }) => ({
-    pin: pinOf(provision, unit), heading: provision.heading, exact, score: Math.min(1, Math.round(score * 100) / 100),
-    text: clipLong(unit.lines.map((line) => `${line.label ? `${line.label} ` : ""}${line.text}`).join(" ")),
+  // A provision whose words the proposition follows comes first. Of two equal fits, the shorter wins.
+  const order = (a, b) => b.score - a.score || a.rule.text.length - b.rule.text.length;
+  for (const item of found.sort(order).slice(0, 12)) if (follow(claim, rulesOf(item.rule.lines), item.rule.provision.heading).follows) item.score += 1;
+  return found.sort(order).slice(0, 3).map(({ rule }) => ({
+    pin: pinOf(rule), heading: rule.provision.heading, exact: quotes.length > 0,
+    text: clip(rule.lines.map((line) => `${line.label ? `${line.label} ` : ""}${line.text}`).join(" "), 420),
   }));
 }
 
-function pinOf(provision, unit) {
-  const container = provision.schedule ? `sch ${provision.schedule} ` : "";
-  // The Australian Consumer Law calls its schedule's provisions sections.
-  const word = provision.schedule && !/consumer law/i.test(provision.scheduleTitle) ? "cl" : "s";
-  if (unit.key.startsWith("def:")) {
-    const sub = unit.lines[0].path[0];
-    return `${container}${word} ${provision.number}${sub ? `(${sub})` : ""} (definition of ‘${unit.key.slice(4)}’)`;
-  }
-  if (/^\d+[A-Z]?\.\d/.test(unit.key)) return `${container}${word} ${unit.key}`;
-  return `${container}${word} ${provision.number}${unit.key ? `(${unit.key})` : ""}`;
+function pinOf({ provision, key, lines }) {
+  const word = { Clause: "cl", Rule: "r", Regulation: "reg" }[wordFor(provision)] || "s";
+  const lead = `${provision.schedule ? `sch ${provision.schedule} ` : ""}${word} `;
+  if (key.startsWith("def:")) return `${lead}${provision.number}${lines[0].path[0] ? `(${lines[0].path[0]})` : ""} (definition of ‘${key.slice(4)}’)`;
+  return /^\d+[A-Z]?\.\d/.test(key) ? lead + key : `${lead}${provision.number}${key ? `(${key})` : ""}`;
 }
-const clipLong = (text) => (text.length > 420 ? `${text.slice(0, 417)}…` : text);

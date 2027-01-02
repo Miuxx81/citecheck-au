@@ -43,7 +43,19 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]
     say(got.includes(want), `${name}: “${label}” → ${got} (${((Date.now() - began) / 1000).toFixed(1)} s)`);
     await page.locator("#result").screenshot({ path: `${folder}/${name}-${i + 1}.jpg`, type: "jpeg", quality: 80 });
   }
+  // A right citation, a wrong section and a law that does not exist, pasted together.
+  await page.locator("#samples button").nth(6).click();
+  await finish(page);
+  const three = await page.locator("#result .finding").evaluateAll((all) => all.map((one) => {
+    const row = (label) => [...one.querySelectorAll("dt")].find((term) => term.textContent.startsWith(label))?.nextElementSibling;
+    return { finding: one.querySelector("h2").textContent, citation: row("Citation")?.querySelector(".law")?.textContent, provision: row("Provision")?.querySelector(".law-text")?.textContent.slice(0, 90) || "", closer: row("Closer provision")?.querySelector("strong")?.textContent || "", links: [...row("Source")?.querySelectorAll("a") || []].map((link) => link.href) };
+  }));
+  for (const one of three) console.log(JSON.stringify(one));
+  say(three.map((one) => one.finding).join("; ") === "Directly supported; No basis found; No basis found", `${name}: three footnotes → ${three.map((one) => one.finding).join("; ")}`);
+  say(three.slice(0, 2).every((one) => one.provision && one.links.length === 2 && one.links.every((link) => /legislation\.gov\.au/.test(link))) && three.every((one) => one.citation), `${name}: text, links to the Register and AGLC4 form shown`);
+  await page.locator("#result").screenshot({ path: `${folder}/${name}-7.jpg`, type: "jpeg", quality: 80 });
   if (name === "desktop") {
+    await page.check('[name="mode"][value="one"]');
     await page.fill("#claim", "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.");
     await page.fill("#citation", "Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)");
     await page.click("#check-button");

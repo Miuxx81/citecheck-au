@@ -1,22 +1,23 @@
 # CiteCheck AU
 
-Does the Act say what you say it says? CiteCheck AU checks an Australian legal citation
-against the [Federal Register of Legislation](https://www.legislation.gov.au): whether the
-provision exists, and whether its words support the claim. It also corrects the citation to
-AGLC4.
+Checks a citation of Commonwealth legislation against the
+[Federal Register of Legislation](https://www.legislation.gov.au): whether the provision exists,
+and whether its words support the proposition cited for it. Corrects the citation to AGLC4.
 
-It is a static site. Everything runs in the visitor's browser, with no server, database or
-key. Three optional AI agents give a second reading on the visitor's own key. It is an
+Live at https://miuxx81.github.io/citecheck-au/
+
+It is a static site. Everything runs in the visitor's browser, with no server, database or key.
+Three optional AI agents give a second reading on the visitor's own key. It is an
 [open agentic website](https://github.com/cognizant-ai-labs/agentic-web).
 
-## Verdicts
+## Findings
 
-| Verdict | Given when |
+| Finding | Given when |
 | --- | --- |
-| Directly supported | The claim follows the provision's own words in the same order, adds nothing, and leaves out no condition, exception, figure or "not" |
-| Inferred | Not confirmed. The provision is on the topic, but the claim's words differ from it. The result lists each difference |
-| No basis found | The law or pinpoint does not exist, a quotation or figure is missing, "must" stands where the law says "may", or the provision is about something else |
-| Cannot verify | A case, a state or territory law, a Bill, or a source that did not open. This is not a finding against the claim |
+| Directly supported | The proposition follows the wording of the provision, in order. Nothing is added. No condition, exception, figure or "not" is omitted |
+| Inferred | Not confirmed. The provision is related, but the wording differs. Each difference is listed |
+| No basis found | The law or pinpoint does not exist, a quotation or figure is missing, "must" is cited where the law says "may", or the provision concerns another matter |
+| Cannot verify | A case, state or territory law, a Bill, or a source that did not open |
 
 The check compares wording. It does not reason about law. The rules are in `js/follow.js` and
 `js/support.js`, and `tests/verdicts.test.mjs` shows them at work.
@@ -24,7 +25,7 @@ The check compares wording. It does not reason about law. The rules are in `js/f
 ## How well it does
 
 The mistake that matters is calling a wrong claim "directly supported". `npm run evaluate`
-measures it on the live Register with 192 labelled claims about 36 laws, 123 of them wrong or
+measures it on the live Register with 192 labelled propositions about 36 laws, 123 of them wrong or
 overstated. An AI assistant wrote the claims and labels from the Acts' text, and no lawyer has
 reviewed them.
 
@@ -52,6 +53,7 @@ npm test         # no network needed
 npm run live     # eleven checks against the live Register
 npm run evaluate # every labelled claim, on the live Register
 npm run names    # refresh the list of Acts' former names
+node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 ```
 
 ## Files

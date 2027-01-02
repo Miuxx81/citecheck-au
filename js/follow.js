@@ -10,34 +10,27 @@ import { NUMBER_WORDS, normalise, stem } from "./support.js";
 const FILLER = new Set("a an the of to in on at by for with from as is are was were be been being it its their his her they them he she this that these those which who whom whose such do does did has have had so both also then there following follows namely act's".split(" "));
 // Leaving one of these out, or adding one, can turn a rule round.
 const CRITICAL = new Set("not no never neither nor unless except only if when where while subject provided otherwise than more less least most maximum minimum without however before after until within later earlier may must every each all any half former latter solely substantially reasonably reasonable".split(" "));
-const SAME = { shall: "must", can: "may", percent: "%", "per": "per" };
+const SAME = { shall: "must", can: "may", percent: "%" };
+const JOIN = new Set(["and", "or"]);
+
+const REFERENCE = "(?:sub)?(?:section|paragraph|clause|part|division|schedule|regulation|rule|item)s?\\s";
+const WORD = new RegExp(`\\b${REFERENCE}+[0-9(][0-9a-z().-]*|\\$?\\d[\\d,]*(?:\\.\\d+)?(?:\\s*(?:million|billion))?|%|[a-z]+(?:-[a-z]+)*(?:'[a-z]+)?`, "g");
 
 /** Split text into comparable words, each with its place in the text. */
 export function tokens(text) {
   const plain = normalise(text.replace(/[\u2012-\u2015]/g, " "))
-    .replace(/\b(?:is|are) (?:required|obliged) to\b/g, (all) => "must".padEnd(all.length))
-    .replace(/\b(?:has|have) to\b/g, (all) => "must".padEnd(all.length))
-    .replace(/\bper cent\b/g, "%".padEnd(8));
+    .replace(/\b(?:(?:is|are) (?:required|obliged) to|(?:has|have) to)\b/g, (all) => "must".padEnd(all.length)).replace(/\bper cent\b/g, "%".padEnd(8));
   const out = [];
-  const pattern = /\b(?:sub)?(?:sections?|paragraphs?|clauses?|parts?|divisions?|schedules?|regulations?|rules?|items?)\s+[0-9(][0-9a-z().-]*|\$?\d[\d,]*(?:\.\d+)?(?:\s*(?:million|billion))?|%|[a-z]+(?:-[a-z]+)*(?:'[a-z]+)?/g;
-  for (const match of plain.matchAll(pattern)) {
-    let word = match[0];
-    const at = { start: match.index, end: match.index + word.length };
-    if (/^(?:sub)?(?:section|paragraph|clause|part|division|schedule|regulation|rule|item)s?\s/.test(word)) {
-      out.push({ key: `ref:${word.replace(/^(?:sub)?[a-z]+\s+/, "").replace(/[^0-9a-z]/g, "")}`, word, reference: true, ...at });
-      continue;
-    }
-    if (/^\$?\d/.test(word)) {
-      const scale = /billion/.test(word) ? 1e9 : /million/.test(word) ? 1e6 : 1;
-      out.push({ key: `#${Number(word.replace(/[^\d.]/g, "")) * scale}`, word, number: true, ...at });
-      continue;
-    }
-    if (NUMBER_WORDS[word]) { out.push({ key: `#${NUMBER_WORDS[word]}`, word, number: true, ...at }); continue; }
-    word = word.replace(/'s$/, "");
-    if (word === "cannot") { out.push({ key: "must", word: "cannot", ...at }, { key: "not", word: "cannot", ...at }); continue; }
-    word = SAME[word] || word;
-    if (FILLER.has(word)) continue;
-    out.push({ key: CRITICAL.has(word) || word === "and" || word === "or" ? word : stem(word), word: match[0], ...at });
+  for (const match of plain.matchAll(WORD)) {
+    const word = match[0];
+    const add = (key, more) => out.push({ key, word, start: match.index, end: match.index + word.length, ...more });
+    const bare = word.replace(/'s$/, "");
+    const same = SAME[bare] || bare;
+    if (new RegExp(`^${REFERENCE}`).test(word)) add(`ref:${word.replace(/^[a-z]+\s+/, "").replace(/[^0-9a-z]/g, "")}`, { reference: true });
+    else if (/^\$?\d/.test(word)) add(`#${Number(word.replace(/[^\d.]/g, "")) * (/billion/.test(word) ? 1e9 : /million/.test(word) ? 1e6 : 1)}`, { number: true });
+    else if (NUMBER_WORDS[word]) add(`#${NUMBER_WORDS[word]}`, { number: true });
+    else if (word === "cannot") { add("must"); add("not"); }
+    else if (!FILLER.has(same)) add(CRITICAL.has(same) || JOIN.has(same) ? same : stem(same));
   }
   // "May not" and "must not" are the same bar.
   out.forEach((token, i) => { if (token.key === "may" && out[i + 1]?.key === "not") token.key = "must"; });
@@ -72,7 +65,7 @@ const EXTRA = 60;
 
 /** Line the claim's words up with a sentence, left to right, at the least cost. */
 function align(claim, flat, heading) {
-  const cost = flat.map((token) => (critical(token) ? 12 : token.aside ? 0.1 : token.key === "and" || token.key === "or" ? 0.4 : 1));
+  const cost = flat.map((token) => (critical(token) ? 12 : token.aside ? 0.1 : JOIN.has(token.key) ? 0.4 : 1));
   const before = [0];
   for (const value of cost) before.push(before.at(-1) + value);
   // best[j]: the cheapest way to have placed the claim so far, last word matched at j - 1.
@@ -147,7 +140,7 @@ export function follow(claim, groups, heading = "", quoted = false) {
     if (places[i] !== null) return;
     // The claim may open by naming its subject in the heading's words.
     if (i < begins && named.has(token.key) && !critical(token)) return;
-    if (keys.has(token.key) && token.key !== "and" && token.key !== "or") order = true;
+    if (keys.has(token.key) && !JOIN.has(token.key)) order = true;
     else extra.push(token.word);
   });
   const left = leftOut(places.filter((place) => place !== null), flat, pieces, quoted);
@@ -171,8 +164,7 @@ function leftOut(places, flat, pieces, quoted) {
   const opened = new Set(flat.filter((token, at) => token.aside && used.has(at)).map((token) => `${token.piece}:${token.aside}`));
   flat.forEach((token) => { if (opened.has(`${token.piece}:${token.aside}`)) token.aside = 0; });
   // Sharing only an "and" with a paragraph is not using it.
-  const joins = (token) => token.key === "and" || token.key === "or";
-  const touched = new Set(places.filter((place) => !joins(flat[place])).map((place) => flat[place].piece));
+  const touched = new Set(places.filter((place) => !JOIN.has(flat[place].key)).map((place) => flat[place].piece));
   const left = [];
   const report = (piece, tokensOut) => {
     if (!tokensOut.length) return;
@@ -274,7 +266,7 @@ function harmless(run, pieces, index, all, atEnd, quoted) {
   // A bracket can hold the exception: "(other than a casual employee)".
   if (run.some(critical)) return false;
   const core = run.filter((token) => !token.aside);
-  if (!core.length || core.every((token) => token.key === "and" || token.key === "or")) return true;
+  if (!core.length || core.every((token) => JOIN.has(token.key))) return true;
   if (quoted) return true;
   // "Fair and reasonable" is not "fair", so only alternatives can go: ", or other officer",
   // "dramatic, musical or".

@@ -51,6 +51,22 @@ jobs:
           node scripts/serve_site.mjs . --port 8080 &
           sleep 2
           node ../agentic-web/conformance/check_site.mjs http://localhost:8080/ --local-site --scripted-only
+  # The site as it was before the rewrite of 2 January 2027, and as it is now, side by side.
+  speed:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save playwright-core@1
+      - run: |
+          git worktree add ../before 64118b2
+          node scripts/serve_site.mjs ../before --port 8095 &
+          node scripts/serve_site.mjs . --port 8096 &
+          sleep 2
+          node scripts/speed_live.mjs before=http://127.0.0.1:8095/ now=http://127.0.0.1:8096/
   published:
     if: github.event_name == 'workflow_dispatch' && inputs.address != ''
     runs-on: ubuntu-latest

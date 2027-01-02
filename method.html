@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; object-src 'none'; base-uri 'self'">
+  <title>Method – CiteCheck AU</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <a class="mark" href="index.html" translate="no">CiteCheck AU</a>
+    <nav aria-label="Main">
+      <a href="index.html#check">Check</a>
+      <a href="index.html#record">Record</a>
+      <a href="index.html#assistant">Assistant</a>
+      <a href="method.html" aria-current="page">Method</a>
+    </nav>
+  </header>
+  <main class="method">
+    <h1>Method</h1>
+    <h2>Findings</h2>
+    <dl class="rows">
+      <div data-verdict="direct"><dt>Directly supported</dt><dd>The proposition follows the wording of the provision, in order. Nothing is added. No condition, exception, figure or “not” is omitted.</dd></div>
+      <div data-verdict="inferred"><dt>Inferred</dt><dd>Not confirmed. The provision is related, but the wording differs. Each difference is listed.</dd></div>
+      <div data-verdict="no_basis"><dt>No basis found</dt><dd>The law or pinpoint does not exist, a quotation or figure is missing, “must” is cited where the law says “may”, or the provision concerns another matter.</dd></div>
+      <div data-verdict="unverifiable"><dt>Cannot verify</dt><dd>A case, state or territory law, a Bill, or a source that did not open.</dd></div>
+    </dl>
+    <h2>Scope</h2>
+    <dl class="rows">
+      <div><dt>Legislation</dt><dd>Commonwealth Acts, regulations and rules, and the Constitution. Text from the Federal Register of Legislation. The authorised version is the PDF on the Register.</dd></div>
+      <div><dt>Cases</dt><dd>Citation form only, with a link to AustLII. Cases are not opened.</dd></div>
+      <div><dt>Not assessed</dt><dd>Judicial interpretation, and definitions in other sections.</dd></div>
+      <div><dt>Citation form</dt><dd><cite>Australian Guide to Legal Citation</cite> (4th ed, 2018).</dd></div>
+      <div><dt>Privacy</dt><dd>The Register receives only the name of the law. Propositions stay in the browser unless the assistant is used.</dd></div>
+    </dl>
+    <h2>Accuracy</h2>
+    <dl class="rows">
+      <div><dt>Test set</dt><dd>192 propositions on 36 laws: 63 correct, 123 wrong or overstated, 6 with a pinpoint that does not exist. Written and labelled by an AI assistant. Not reviewed by a lawyer.</dd></div>
+      <div><dt>Wrong, called “directly supported”</dt><dd>0 of 123. On first run, the last 60 propositions gave 1 of 44; the rule was then corrected.</dd></div>
+      <div><dt>Correct, called “directly supported”</dt><dd>21 of 63. The other 42 are “inferred” because they paraphrase.</dd></div>
+    </dl>
+  </main>
+  <footer>
+    <p>Not legal advice. Independent of the Register, AustLII and the publishers of AGLC. <a href="https://github.com/Miuxx81/citecheck-au" rel="noopener">Source code</a>, Apache 2.0.</p>
+  </footer>
+</body>
+</html>

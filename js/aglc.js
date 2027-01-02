@@ -1,199 +1,145 @@
-// Checks a citation's form against AGLC4 (Australian Guide to Legal Citation, 4th ed, 2018)
-// and writes it out the way the guide asks. Rule numbers follow the guide.
-import { COURTS, SERIES, formatPin, plural, singular } from "./citation.js";
+// Checks a citation against the Australian Guide to Legal Citation (4th ed, 2018) and writes
+// the corrected form. Each issue names its rule. "check" marks what only the writer can see.
+import { COURTS, SERIES, formatPin, inBrackets, plural, singular } from "./citation.js";
 
-const fix = (rule, message) => ({ level: "fix", rule, message });
-const look = (rule, message) => ({ level: "check", rule, message });
+const key = (text) => text.toLowerCase().replace(/[‘’',.]/g, "").replace(/\s+/g, " ").trim();
+const sameName = (a, b) => key(a) === key(b);
 
-/**
- * :param cite: From parseCitation().
- * :param known: What the Register says: {name, jurisdiction}, when it was found.
- * :return: {applies, issues, corrected, html}. corrected marks italics with *asterisks*.
- */
+/** :return: {applies, issues, corrected, parts}. corrected has its italics between asterisks. */
 export function checkForm(cite, known = null) {
-  if (cite.type === "legislation") return cite.constitution ? constitution(cite) : legislation(cite, known);
-  if (cite.type === "case") return cite.form === "neutral" ? neutral(cite) : reported(cite);
-  return { applies: false, issues: [], corrected: null, html: null };
-}
-
-const done = (issues, italic, roman) => ({
-  applies: true,
-  issues,
-  corrected: `*${italic}*${roman}`,
-  parts: { italic, roman },
-});
-
-function pinpointIssues(cite) {
   const issues = [];
-  const add = (issue) => { if (!issues.some((other) => other.message === issue.message)) issues.push(issue); };
-  for (const [index, item] of cite.written.entries()) {
-    const { unitWord, dot, gap, unit, number, subsRaw, dash, joiner } = item;
-    if (unitWord && unitWord !== unit) add(fix("3.1.4", `Write “${unit}”, not “${unitWord}”.`));
-    if (dot) add(fix("3.1.4", `No full stop after “${unit}”.`));
-    if (unitWord && !gap && number) add(fix("3.1.4", `Put a space between “${unit}” and the number.`));
-    if (/^sub-ss?$/.test(unit || "") && number) add(fix("3.1.4", `Use the highest level cited: “s ${number}${subsRaw.replace(/\s/g, "")}”.`));
-    if (/\s\(/.test(subsRaw || "")) add(fix("3.1.4", "No space inside a pinpoint: “s 6(1)(a)”."));
-    if (joiner) add(fix("3.1.5", `Separate pinpoints with a comma, not “${joiner}”.`));
-    if (dash && item.to && dash !== "–") add(fix("3.1.5", "Use an en dash (–) for a span."));
-    const next = cite.written[index + 1];
-    const several = Boolean(item.to) || (next && !next.unit);
-    if (several && unit && singular(unit) === unit) add(fix("3.1.5", `Use the plural “${plural(unit)}” for more than one.`));
-    if (!several && unit && singular(unit) !== unit) add(fix("3.1.4", `Use the singular “${singular(unit)}” for one.`));
-  }
-  if (/^,/.test(cite.pinRaw)) add(fix("3.1.4", "No comma before the pinpoint."));
-  if (cite.pinLeftover) add(look("3.1.4", `This page could not read “${cite.pinLeftover}”.`));
-  return issues;
+  const add = (rule, message, level = "fix") => { if (!issues.some((other) => other.message === message)) issues.push({ level, rule, message }); };
+  const make = cite.type === "case" ? (cite.form === "neutral" ? neutral : reported) : cite.type === "legislation" ? (cite.constitution ? constitution : legislation) : null;
+  if (!make) return { applies: false, issues: [], corrected: null };
+  const [italic, roman] = make(cite, add, known);
+  return { applies: true, issues, corrected: italic ? `*${italic}*${roman}` : roman, parts: { italic, roman } };
 }
 
-function writePins(cite) {
-  if (!cite.pins.length) return cite.pinLeftover ? ` ${cite.pinLeftover}` : "";
+function pinpoints(cite, add) {
+  for (const [index, { unitWord, dot, gap, unit, number, subsRaw, dash, to, joiner }] of cite.written.entries()) {
+    if (unitWord && unitWord !== unit) add("3.1.4", `Write “${unit}”, not “${unitWord}”.`);
+    if (dot) add("3.1.4", `No full stop after “${unit}”.`);
+    if (unitWord && !gap && number) add("3.1.4", `Put a space between “${unit}” and the number.`);
+    if (/^sub-ss?$/.test(unit || "") && number) add("3.1.4", `Use the highest level cited: “s ${number}${subsRaw.replace(/\s/g, "")}”.`);
+    if (/\s\(/.test(subsRaw || "")) add("3.1.4", "No space inside a pinpoint: “s 6(1)(a)”.");
+    if (joiner) add("3.1.5", `Separate pinpoints with a comma, not “${joiner}”.`);
+    if (dash && to && dash !== "–") add("3.1.5", "Use an en dash (–) for a span.");
+    const next = cite.written[index + 1];
+    const several = Boolean(to || (next && !next.unit));
+    if (several && unit && singular(unit) === unit) add("3.1.5", `Use the plural “${plural(unit)}” for more than one.`);
+    if (!several && unit && singular(unit) !== unit) add("3.1.4", `Use the singular “${singular(unit)}” for one.`);
+  }
+  if (/^,/.test(cite.pinRaw)) add("3.1.4", "No comma before the pinpoint.");
+  if (cite.pinLeftover) add("3.1.4", `Not readable: “${cite.pinLeftover}”.`, "check");
+  return writePins(cite);
+}
+
+function writePins({ pins, pinLeftover, definition }) {
+  if (!pins.length) return pinLeftover ? ` ${pinLeftover}` : "";
   const groups = [];
-  for (const pin of cite.pins) {
+  for (const pin of pins) {
     const group = groups.at(-1);
-    if (group && group[0].unit === pin.unit && JSON.stringify(group[0].within) === JSON.stringify(pin.within)) group.push(pin);
+    if (group?.[0].unit === pin.unit && JSON.stringify(group[0].within) === JSON.stringify(pin.within)) group.push(pin);
     else groups.push([pin]);
   }
-  const subsOf = (subs) => subs.map((sub) => `(${sub})`).join("");
   const out = groups.map((group) => {
     if (group.length === 1) return formatPin(group[0]);
     const lead = formatPin({ ...group[0], subs: [], to: null }).replace(/\S+ \S+$/, "");
     const items = group.map((pin, i) => {
-      const repeat = i > 0 && group[i - 1].number === pin.number && pin.subs.length;
-      const end = pin.to ? `–${pin.to.number || ""}${subsOf(pin.to.subs)}` : "";
+      const before = group[i - 1];
+      const repeat = before?.number === pin.number && pin.subs.length;
       // "ss 180(1)(a), (b)": leave out what the item before already said.
       let shared = 0;
-      while (repeat && shared < pin.subs.length - 1 && group[i - 1].subs[shared] === pin.subs[shared]) shared += 1;
-      return `${repeat ? "" : pin.number}${subsOf(pin.subs.slice(shared))}${end}`;
+      while (repeat && shared < pin.subs.length - 1 && before.subs[shared] === pin.subs[shared]) shared += 1;
+      return `${repeat ? "" : pin.number}${inBrackets(pin.subs.slice(shared))}${pin.to ? `–${pin.to.number || ""}${inBrackets(pin.to.subs)}` : ""}`;
     });
     return `${lead}${plural(group[0].unit)} ${items.join(", ")}`;
   });
-  const definition = cite.definition ? ` (definition of ‘${cite.definition.term}’${cite.definition.subs.length ? ` para ${subsOf(cite.definition.subs)}` : ""})` : "";
-  return ` ${out.join(", ")}${definition}`;
+  return ` ${out.join(", ")}${definition ? ` (definition of ‘${definition.term}’${definition.subs.length ? ` para ${inBrackets(definition.subs)}` : ""})` : ""}`;
 }
 
-function constitution(cite) {
-  const issues = pinpointIssues(cite);
-  let title = cite.title;
-  if (/Commonwealth of Australia Constitution Act/.test(title)) {
-    issues.unshift(look("3.6", "AGLC4 cites the Constitution as “Australian Constitution”, or “Constitution” when it is clear which one."));
-    title = "Australian Constitution";
-  }
-  italics(cite, title, issues, "3.6");
-  return done(issues, title, writePins(cite));
+function constitution(cite, add) {
+  const long = /Commonwealth of Australia/.test(cite.title);
+  if (long) add("3.6", "Cite as “Australian Constitution”, or “Constitution” when it is clear which one.", "check");
+  const title = long ? "Australian Constitution" : cite.title;
+  const pins = pinpoints(cite, add);
+  titleItalics(cite, title, add, "3.6");
+  return [title, pins];
 }
 
-function legislation(cite, known) {
-  const issues = [];
+function legislation(cite, add, known) {
   const typed = `${cite.title} ${cite.year || "(year?)"}`;
-  if (cite.pinpointFirst) issues.push(fix("3.1.4", "Put the pinpoint after the jurisdiction, not before the title."));
-  if (cite.yearMissing) issues.push(fix("3.1.2", "Add the year the Act was passed."));
   const title = known?.name && sameName(known.name, typed) ? known.name : typed;
-  if (known?.name && title === known.name && title !== typed) issues.push(fix("3.1.1", `The Register's title is “${title}”.`));
-  if (cite.wrappedYear) issues.push(fix("3.1.2", "The year is part of the title. Do not put it in brackets."));
-  let jurisdiction = cite.jurisdiction;
-  if (!jurisdiction) {
-    jurisdiction = known ? "Cth" : null;
-    issues.push(fix("3.1.3", known ? "Add the jurisdiction after the year: “(Cth)”." : "Add the jurisdiction after the year, such as “(Cth)” or “(NSW)”."));
-  } else if (cite.jurisdictionRaw !== jurisdiction) {
-    issues.push(fix("3.1.3", `Write “(${jurisdiction})”, not “(${cite.jurisdictionRaw})”.`));
-  }
-  issues.push(...pinpointIssues(cite));
+  if (cite.pinpointFirst) add("3.1.4", "Put the pinpoint after the jurisdiction, not before the title.");
+  if (cite.yearMissing) add("3.1.2", "Add the year the Act was passed.");
+  if (title !== typed) add("3.1.1", `The Register's title is “${title}”.`);
+  if (cite.wrappedYear) add("3.1.2", "The year is part of the title. Do not put it in brackets.");
+  const jurisdiction = cite.jurisdiction || (known ? "Cth" : null);
+  if (!cite.jurisdiction) add("3.1.3", `Add the jurisdiction after the year: “(${jurisdiction || "NSW"})”.`);
+  else if (cite.jurisdictionRaw !== jurisdiction) add("3.1.3", `Write “(${jurisdiction})”, not “(${cite.jurisdictionRaw})”.`);
+  const roman = ` (${jurisdiction || "…"})${pinpoints(cite, add)}`;
   if (cite.isBill) {
-    if (cite.italics.length) issues.push(fix("3.2", "Do not italicise a Bill's title or year."));
-    const roman = `${title} (${jurisdiction || "…"})${writePins(cite)}`;
-    return { applies: true, issues, corrected: roman, parts: { italic: "", roman } };
+    if (cite.italics.length) add("3.2", "Do not italicise a Bill's title or year.");
+    return ["", title + roman];
   }
-  italics(cite, title, issues, "3.1.1–3.1.2");
-  return done(issues, title, `${jurisdiction ? ` (${jurisdiction})` : " (…)"}${writePins(cite)}`);
+  titleItalics(cite, title, add, "3.1.1–3.1.2");
+  return [title, roman];
 }
 
-function italics(cite, title, issues, rule) {
-  if (!cite.italics.length) {
-    issues.push(look(rule, "Pasted text loses its italics. In your document, italicise the title and year, not the jurisdiction or pinpoint."));
-    return;
-  }
-  const marked = cite.italics[0];
-  if (/\([A-Z][A-Za-z]{1,3}\)$/.test(marked)) issues.push(fix("3.1.3", "Do not italicise the jurisdiction."));
-  else if (cite.year && !marked.includes(cite.year)) issues.push(fix("3.1.2", "Italicise the year as well as the title."));
-  else if (!sameName(marked, title)) issues.push(look(rule, "Italicise the whole title and year, and nothing else."));
+// Pasted text loses its italics, so this speaks only when it can see some.
+function titleItalics({ italics: [marked], year }, title, add, rule) {
+  if (!marked) return;
+  if (/\([A-Z][A-Za-z]{1,3}\)$/.test(marked)) add("3.1.3", "Do not italicise the jurisdiction.");
+  else if (year && !marked.includes(year)) add("3.1.2", "Italicise the year as well as the title.");
+  else if (!sameName(marked, title)) add(rule, "Italicise the whole title and year, and nothing else.", "check");
 }
 
-const sameName = (a, b) => key(a) === key(b);
-const key = (text) => text.toLowerCase().replace(/[‘’']/g, "'").replace(/\bno\.\s*/g, "no ").replace(/[,.]/g, "").replace(/\s+/g, " ").trim();
-
-function parties(name, issues) {
-  let fixed = name;
-  if (/\s(vs?\.|vs|V\.?)\s/.test(name)) {
-    issues.push(fix("2.1", "Write “v” between the parties, with no full stop."));
-    fixed = fixed.replace(/\s(vs?\.|vs|V\.?)\s/g, " v ");
-  }
-  if (/,$/.test(name)) fixed = fixed.replace(/,$/, "");
-  return fixed;
+function parties(cite, add) {
+  const name = cite.name.replace(/,$/, "").replace(/\s(vs\.?|v\.|V\.?)\s/g, () => { add("2.1", "Write “v” between the parties, with no full stop."); return " v "; });
+  if (cite.italics.length && !sameName(cite.italics[0], name)) add("2.1", "Italicise the case name only.", "check");
+  return name;
 }
 
-function neutral(cite) {
-  const issues = [];
-  const court = COURTS[cite.court];
-  const name = parties(cite.name, issues);
-  if (cite.bracket !== "[") issues.push(fix("2.2.1", "Put the year of a neutral citation in square brackets."));
-  if (court.from && cite.year < court.from) {
-    issues.push(fix("2.3.1", `${cite.court} has allocated its own neutral citations only since ${court.from}. This one was added later by a database, so AGLC4 asks for the reported version instead.`));
-  } else {
-    issues.push(look("2.2.2", "If the case is in a law report, cite the report instead."));
-  }
-  let pin = "";
-  if (cite.pinRaw) {
-    const paragraphs = cite.pinRaw.replace(/^,\s*/, "").replace(/^at\s+/i, "").replace(/^paras?\.?\s*/i, "");
-    if (!/^,/.test(cite.pinRaw)) issues.push(fix("1.1.6", "Put a comma before the pinpoint."));
-    if (/^,?\s*at\s/i.test(cite.pinRaw)) issues.push(fix("1.1.6", "Leave out “at”."));
-    if (/para/i.test(cite.pinRaw)) issues.push(fix("1.1.6", "Give the paragraph number in square brackets, without “para”."));
-    if (/^\d/.test(paragraphs)) issues.push(fix("1.1.6", "Put paragraph numbers in square brackets."));
-    pin = `, ${/^\d/.test(paragraphs) ? paragraphs.replace(/\d+/g, "[$&]") : paragraphs}`;
-    if (/\]\s*-\s*\[/.test(pin) || /\]\s*-\s*\d/.test(pin)) issues.push(fix("1.1.7", "Use an en dash (–) for a span."));
-    pin = pin.replace(/\]\s*-\s*\[/g, "]–[");
-  }
-  return done(caseItalics(cite, name, issues), name, ` [${cite.year}] ${cite.court} ${cite.number}${pin}`);
+/** Tidy a case pinpoint. rule is where AGLC4 puts commas for this kind of citation. */
+function casePin(cite, add, rule, write) {
+  if (!cite.pinRaw) return "";
+  if (!/^,/.test(cite.pinRaw)) add(rule, "Put a comma before the pinpoint.");
+  if (/^,?\s*at\s/i.test(cite.pinRaw)) add(rule, "Leave out “at”.");
+  if (/\d\]?\s*-\s*\[?\d/.test(cite.pinRaw)) add("1.1.7", "Use an en dash (–) for a span.");
+  return `, ${write(cite.pinRaw.replace(/^,\s*/, "").replace(/^at\s+/i, "")).replace(/(\d\]?)\s*-\s*(\[?\d)/g, "$1–$2")}`;
 }
 
-function reported(cite) {
-  const issues = [];
-  const name = parties(cite.name, issues);
+function neutral(cite, add) {
+  const { from } = COURTS[cite.court];
+  const name = parties(cite, add);
+  if (cite.bracket !== "[") add("2.2.1", "Put the year of a neutral citation in square brackets.");
+  if (from && cite.year < from) add("2.3.1", `${cite.court} has given its own neutral citations only since ${from}. Cite the report.`);
+  else add("2.2.2", "If the case is reported, cite the report.", "check");
+  const pin = casePin(cite, add, "1.1.6", (text) => {
+    const bare = text.replace(/^paras?\.?\s*/i, "");
+    if (bare !== text) add("1.1.6", "Leave out “para”.");
+    if (!/^\d/.test(bare)) return bare;
+    add("1.1.6", "Put paragraph numbers in square brackets.");
+    return bare.replace(/\d+/g, "[$&]");
+  });
+  return [name, ` [${cite.year}] ${cite.court} ${cite.number}${pin}`];
+}
+
+function reported(cite, add) {
   const series = SERIES[cite.series];
-  let open = cite.bracket;
-  if (series?.byVolume && cite.bracket === "[") {
-    issues.push(fix("2.2.1", `${cite.series} is numbered by volume, so the year goes in round brackets.`));
-    open = "(";
-  }
-  if (series?.byVolume && !cite.volume) issues.push(fix("2.2.1", `Add the ${cite.series} volume number.`));
-  if (series && !series.authorised) issues.push(look("2.2.2", `${series.name} is not the authorised report. Use the authorised one if there is one.`));
-  if (!series) issues.push(look("2.2.2", `This page does not know the report series “${cite.series}”. Check its abbreviation.`));
-  let pin = "";
-  if (cite.pinRaw) {
-    if (/^,?\s*at\s/i.test(cite.pinRaw)) issues.push(fix("2.2.5", "Leave out “at”."));
-    if (!/^,/.test(cite.pinRaw)) issues.push(fix("2.2.5", "Put a comma before the pinpoint."));
-    pin = `, ${cite.pinRaw.replace(/^,\s*/, "").replace(/^at\s+/i, "").replace(/(\d)\s*-\s*(\d)/g, "$1–$2")}`;
-    if (/\d\s*-\s*\d/.test(cite.pinRaw)) issues.push(fix("1.1.7", "Use an en dash (–) for a span."));
-  }
-  const close = open === "(" ? ")" : "]";
-  return done(caseItalics(cite, name, issues), name, ` ${open}${cite.year}${close} ${cite.volume ? `${cite.volume} ` : ""}${cite.series} ${cite.page}${pin}`);
+  const name = parties(cite, add);
+  const round = series?.byVolume || cite.bracket === "(";
+  if (series?.byVolume && cite.bracket === "[") add("2.2.1", `${cite.series} is numbered by volume, so the year goes in round brackets.`);
+  if (series?.byVolume && !cite.volume) add("2.2.1", `Add the ${cite.series} volume number.`);
+  if (series && !series.authorised) add("2.2.2", `${cite.series} is not an authorised report. Use the authorised one if there is one.`, "check");
+  if (!series) add("2.2.2", `Report series not recognised: “${cite.series}”.`, "check");
+  const pin = casePin(cite, add, "2.2.5", (text) => text);
+  return [name, ` ${round ? `(${cite.year})` : `[${cite.year}]`} ${cite.volume ? `${cite.volume} ` : ""}${cite.series} ${cite.page}${pin}`];
 }
 
-function caseItalics(cite, name, issues) {
-  if (!cite.italics.length) issues.push(look("2.1", "In your document, italicise the case name only."));
-  else if (!sameName(cite.italics[0], name)) issues.push(look("2.1", "Italicise the case name only."));
-  return issues;
-}
-
-/**
- * Build a link to look a case up on AustLII. The link is made from the citation alone:
- * this page never opens AustLII, so it does not know whether the page exists.
- */
+/** Built from the citation alone. AustLII is never opened. */
 export function austliiLink(cite) {
   if (cite.type !== "case") return null;
-  if (cite.form === "neutral") {
-    const court = COURTS[cite.court];
-    return `https://www.austlii.edu.au/cgi-bin/viewdoc/au/cases/${court.path}/${cite.court}/${cite.year}/${cite.number}.html`;
-  }
-  const text = `(${cite.year}) ${cite.volume ? `${cite.volume} ` : ""}${cite.series} ${cite.page}`;
-  return `https://www.austlii.edu.au/cgi-bin/LawCite?cit=${encodeURIComponent(text)}`;
+  if (cite.form === "neutral") return `https://www.austlii.edu.au/cgi-bin/viewdoc/au/cases/${COURTS[cite.court].path}/${cite.court}/${cite.year}/${cite.number}.html`;
+  return `https://www.austlii.edu.au/cgi-bin/LawCite?cit=${encodeURIComponent(`(${cite.year}) ${cite.volume ? `${cite.volume} ` : ""}${cite.series} ${cite.page}`)}`;
 }
