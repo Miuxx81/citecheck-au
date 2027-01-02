@@ -1,32 +1,15 @@
-// Side branch only. Names of Commonwealth regulations and rules in force, from the Register's own
-// API: one page at a time with a pause, at most 60 requests. Printed packed, nothing is written back.
-import { gzipSync } from "node:zlib";
-const API = "https://api.prod.legislation.gov.au/v1/titles";
-let asked = 0;
-let size = 500;
-async function ask(skip, top) {
-  for (let tries = 1; ; tries += 1) {
-    if (asked >= 60) throw new Error("Stopped at 60 requests.");
-    asked += 1;
-    await new Promise((done) => setTimeout(done, 1500 * tries));
-    const began = Date.now();
-    const q = `$filter=collection eq 'LegislativeInstrument' and isInForce eq true&$select=id,name&$orderby=id&$top=${top}&$skip=${skip}`;
-    try {
-      const reply = await fetch(`${API}?${q.replace(/ /g, "%20").replace(/'/g, "%27")}`, { signal: AbortSignal.timeout(90000) });
-      if (!reply.ok) throw new Error(`status ${reply.status}`);
-      const { value } = await reply.json();
-      if (asked < 4 || asked % 10 === 0) console.log(`request ${asked}: ${value.length} titles, ${Date.now() - began} ms`);
-      return value;
-    } catch (error) { console.log(`request ${asked}: ${error.message}`); if (tries === 3) throw error; }
-  }
+import { readEpub } from "../js/epub.js"; import { parseAct } from "../js/statute.js"; import { indexOf } from "../js/support.js";
+const API = "https://api.prod.legislation.gov.au/v1"; const t0 = performance.now();
+const get = async (label, url, kind = "json") => { const b = performance.now(); const r = await fetch(url); const body = await (kind === "json" ? r.json() : r.arrayBuffer()); console.log(`REQ ${label} ${r.status} ${Math.round(performance.now() - b)} ms ${kind === "json" ? JSON.stringify(body).length : body.byteLength} B | cache-control=${r.headers.get("cache-control")} etag=${r.headers.get("etag")} age=${r.headers.get("age")} enc=${r.headers.get("content-encoding")} ranges=${r.headers.get("accept-ranges")}`); return body; };
+for (const [name, id] of [["CCA", "C2004A00109"], ["Privacy", "C2004A03712"], ["Constitution", "C2004Q00685"], ["Corporations", "C2004A00818"]]) {
+  const v = await get(`${name} version`, `${API}/versions/Find(titleId='${id}',asAtSpecification='Latest')`);
+  const q = (f, extra = "") => `${API}/documents?$filter=${encodeURIComponent(f)}&$orderby=${encodeURIComponent("start desc,volumeNumber asc,rectificationVersionNumber desc")}&$select=titleId,registerId,start,retrospectiveStart,rectificationVersionNumber,uniqueTypeNumber,volumeNumber,sizeInBytes${extra}`;
+  const now = await get(`${name} documents of version`, q(`titleId eq '${id}' and registerId eq '${v.registerId}' and format eq 'Epub' and type eq 'Primary'`));
+  const any = await get(`${name} latest documents`, q(`titleId eq '${id}' and format eq 'Epub' and type eq 'Primary'`, "&$top=20"));
+  console.log("   version", v.registerId, v.start, "| latest list", any.value?.slice(0, 6).map((x) => `${x.registerId}/${x.start?.slice(0, 10)}/v${x.volumeNumber}/${x.sizeInBytes}`).join(" "));
+  const docs = now.value.filter((x, i, all) => all.findIndex((o) => o.volumeNumber === x.volumeNumber) === i);
+  const b = performance.now();
+  const parts = await Promise.all(docs.map((x) => get(`${name} epub v${x.volumeNumber}`, `${API}/documents(titleid='${x.titleId}',start=${x.start},retrospectivestart=${x.retrospectiveStart},rectificationversionnumber=${x.rectificationVersionNumber},type='Primary',uniqueTypeNumber=${x.uniqueTypeNumber},volumeNumber=${x.volumeNumber},format='Epub')`, "bytes")));
+  const c = performance.now(); const read = (await Promise.all(parts.map(readEpub))).flat(); const d = performance.now(); const act = parseAct(read); const e = performance.now(); indexOf(act); const f = performance.now();
+  console.log(`   TIME ${name}: download ${Math.round(c - b)}, unzip ${Math.round(d - c)}, parse ${Math.round(e - d)}, index ${Math.round(f - e)} ms; html ${read.reduce((n, x) => n + x.html.length, 0)} chars, ${act.provisions.length} provisions, kept JSON ${JSON.stringify(act).length}`);
 }
-const names = {};
-let seen = 0;
-for (let skip = 0; ; ) {
-  const page = await ask(skip, size);
-  seen += page.length; skip += size;
-  for (const { id, name } of page) if (/\b(?:Regulations?|Rules)\b/.test(name) && !/\b(?:Amendments?|Amending|Repeals?)\b/i.test(name)) names[name] = id;
-  if (!page.length) break;
-}
-console.log(`${seen} instruments in force, ${Object.keys(names).length} names of regulations and rules, ${asked} requests`);
-console.log("LIST"); const all = gzipSync(JSON.stringify(names)).toString("base64"); for (let at = 0; at < all.length; at += 4000) console.log(all.slice(at, at + 4000)); console.log("END");
