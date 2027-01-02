@@ -30,6 +30,8 @@ a:hover, .plain:hover { text-decoration-thickness: 2px; }
 
 body > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 2rem; padding: 1.1rem 0 0.6rem; border-bottom: 1px solid var(--rule); }
 .mark { font-size: 1.1875rem; text-decoration: none; }
+/* On the first screen the name is the heading, so the small one steps back. */
+body:has(#check:not([hidden])) .mark { visibility: hidden; }
 nav { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
 nav a { text-decoration: none; color: var(--ink); padding: 0.25rem 0; border-bottom: 2px solid transparent; }
 nav a:hover { border-color: var(--rule); }
