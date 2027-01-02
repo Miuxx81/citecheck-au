@@ -52,7 +52,7 @@ npm start        # http://localhost:8080
 npm test         # no network needed
 npm run live     # eleven checks against the live Register
 npm run evaluate # every labelled claim, on the live Register
-npm run names    # refresh the list of Acts' former names
+npm run names    # refresh the list of Acts' names
 node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 ```
 
@@ -68,7 +68,7 @@ node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 | `js/agent-tools.js`, `site-actions.js`, `bridge/` | What agents may do, here and from other sites |
 | `citecheck_au.hocon`, `agent-manifest.json` | The agent network. `citecheck_au.network.json`, `agent-mcp.json`, `.well-known/` and two files in `bridge/` are generated from them |
 | `runtime/` | The contest's browser runtime, unchanged |
-| `data/former-names.js` | Names that Acts used to have, from the Register, because its own search for them can take half a minute |
+| `data/titles.js` | Names of Acts in force, and names that Acts used to have, with their identifiers, from the Register. Its own search for a name takes from one second to half a minute |
 | `tests/evaluation/` | The labelled claims, and the test that breaks real sentences |
 | `scripts/browser_live.mjs`, `scripts/model_live.mjs` | The page in Chrome on live data, and its agents on a real model |
 | `scripts/stop_tests.sh`, `.claude/settings.json` | Runs the tests before Claude Code stops, and sends it back when they fail |

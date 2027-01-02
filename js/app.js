@@ -57,7 +57,7 @@ export class App {
     form.addEventListener("submit", (event) => { event.preventDefault(); App.submit(); });
     form.addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); App.submit(); } });
     form.addEventListener("change", App.setMode);
-    form.addEventListener("input", () => { clearTimeout(App.pause); App.pause = setTimeout(() => App.jobs().slice(0, 6).forEach((job) => App.readAhead(job.citation, $("#as-at").value)), 250); });
+    form.addEventListener("input", () => App.jobs().slice(0, 6).forEach((job) => App.readAhead(job.citation, $("#as-at").value)));
     $("#desk-filter").addEventListener("change", App.showRecord);
     $("#export-csv").addEventListener("click", App.exportCsv);
     $("#clear-desk").addEventListener("click", App.clear);

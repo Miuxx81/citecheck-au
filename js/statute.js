@@ -2,7 +2,9 @@
 // names: ActHead5 is a section heading; subsection, paragraph and paragraphsub are the levels below.
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", hellip: "…" };
 const decode = (text) => (text.includes("&") ? text.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (all, hex, dec, name) => (name ? ENTITIES[name.toLowerCase()] ?? all : String.fromCodePoint(hex ? parseInt(hex, 16) : dec))) : text);
-const tidy = (text) => text.replace(/\u2011/g, "-").replace(/\u00ad/g, "").replace(/\s+/g, " ").trim();
+// A few Acts have a Cyrillic letter in place of a Latin one that looks the same.
+const LATIN = { а: "a", с: "c", е: "e", і: "i", о: "o", р: "p", х: "x" };
+const tidy = (text) => text.replace(/[асеіорх]/g, (letter) => LATIN[letter]).replace(/\u2011/g, "-").replace(/\u00ad/g, "").replace(/\s+/g, " ").trim();
 
 /** Each paragraph and table row as {cls, text, term, anchor}. term is the bold-italic text. */
 function* blocks(html) {
@@ -102,7 +104,12 @@ function finish(provisions, listed) {
 function readLine(cls, text, term, state) {
   const line = (kind, label = "", body = text) => ({ kind, label, path: state.levels.filter(Boolean), text: body, definition: state.definition });
   const keep = (level, definition = null) => { state.levels.length = Math.min(state.levels.length, level); state.definition = definition; };
-  if (/subsectionhead/i.test(cls)) { keep(0); return line("heading"); }
+  if (/subsectionhead/i.test(cls)) {
+    // The same style carries the closing words of a paragraph: "relating to goods or services; or".
+    const closing = /^[^A-Z]/.test(text) && state.levels.length > 1;
+    keep(closing ? 2 : 0, closing ? state.definition : null);
+    return line(closing ? "text" : "heading");
+  }
   // SO styles are a Part's plain-language outline: a guide, not a rule.
   if (/^note|^example/i.test(cls) || /^SO[A-Z]/.test(cls)) return line("note");
   if (/^table/i.test(cls)) return line("table");
@@ -119,9 +126,8 @@ function readLine(cls, text, term, state) {
     state.levels[level - 1] = label[1];
     return line("text", label[0][0] === "(" ? `(${label[1]})` : label[1], text.slice(label[0].length));
   }
-  // An unnumbered subsection starts afresh. Closing words go back to the subsection they finish.
-  if (level === 1) keep(0);
-  else keep(1, state.definition);
+  // Closing words, a penalty or an example go back to the subsection they finish.
+  keep(1, level === 1 ? null : state.definition);
   return line("text");
 }
 

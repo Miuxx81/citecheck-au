@@ -1,9 +1,9 @@
 // Reads Commonwealth legislation from the Federal Register of Legislation's public API. It is
 // free, needs no key and lets other sites' pages read it, so no server sits in between.
-import { FORMER_NAMES } from "../data/former-names.js";
 
 export const API = "https://api.prod.legislation.gov.au/v1";
 export const SITE = "https://www.legislation.gov.au";
+const CONSTITUTION = "C2004Q00685";
 const SELECT = "id,name,collection,status,isInForce,nameHistory";
 
 /** The Register did not answer, or answered in a way this page cannot read. */
@@ -13,6 +13,12 @@ const quote = (text) => `'${text.replace(/'/g, "''")}'`;
 const query = (path, options) => `${API}/${path}?${Object.entries(options).map(([key, value]) => `$${key}=${encodeURIComponent(value)}`).join("&")}`;
 const day = (stamp) => (stamp ? String(stamp).slice(0, 10) : null);
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+/** The names the site carries. They are a third of its weight, so they load when first needed. */
+const carried = () => (carried.once ||= import("../data/titles.js").then(({ ACTS, FORMER }) => {
+  const ids = new Map([...Object.entries(FORMER), ...Object.entries(ACTS)].map(([name, id]) => [name.toLowerCase(), id]));
+  return { acts: Object.keys(ACTS), idOf: (name) => ids.get(name.toLowerCase()) };
+}).catch(() => ({ acts: [], idOf: () => null })));
 
 export class Register {
   /**
@@ -64,27 +70,23 @@ export class Register {
     return this.memory.get(key);
   }
 
-  /** Read a law before it is asked for, so the check itself has nothing to wait for. */
+  /** Fetch a law's text, to read ahead of a check, or beside the search for its title. */
   async warm(name, constitution, asAt) {
-    const { title } = await this.findTitle(name, constitution);
-    const version = title && await this.findVersion(title.id, asAt);
-    return version?.registerId ? this.readAct(title.id, version) : null;
+    const id = constitution ? CONSTITUTION : (await carried()).idOf(name) || (await this.findTitle(name)).title?.id;
+    const version = id && await this.findVersion(id, asAt);
+    return version?.registerId ? this.readAct(id, version) : null;
   }
 
-  /** Find a title by its exact name, then by a name it used to have: {title, renamedFrom, similar}. */
+  /** Find a title by its exact name, or by a name it used to have: {title, renamedFrom, similar}. */
   findTitle(name, constitution = false) {
     return this.remember(`title:${name}`, async () => {
-      if (constitution) {
-        const title = await this.get(`${API}/titles('C2004Q00685')`);
-        if (!title) throw new RegisterUnavailable("The Register did not return the Constitution.");
-        return { title };
-      }
-      const exact = await this.get(query("titles", { filter: `name eq ${quote(name)}`, select: SELECT, top: 5 }));
-      const best = pick(exact?.value || []);
-      if (best) return { title: best };
-      const similar = this.similar(name);
-      const title = await this.renamed(name);
-      if (!title) return { title: null, similar: await similar };
+      const known = (title) => title && (constitution || [title, ...(title.nameHistory || [])].some((item) => same(item.name, name)));
+      const id = constitution ? CONSTITUTION : (await carried()).idOf(name);
+      let title = id && await this.get(`${API}/titles('${id}')`);
+      if (!known(title)) title = await this.search(name);
+      if (!title && constitution) throw new RegisterUnavailable("The Register did not return the Constitution.");
+      if (!title) return { title: null, similar: await this.similar(name) };
+      if (constitution || same(title.name, name)) return { title };
       // Each record says when a name began, so a name ended when the next one began.
       const names = [...(title.nameHistory || [])].sort((a, b) => (a.start < b.start ? -1 : 1));
       const at = names.findLastIndex((item) => same(item.name, name));
@@ -93,31 +95,29 @@ export class Register {
   }
 
   /**
-   * The law that once had this name, or null. The Register can take half a minute to search old
-   * names, so an Act is looked up in the list the site carries, then among the Acts of its year.
+   * Ask the Register for a name, then for one that a law used to have. Its search of old names can
+   * take half a minute, so for an Act ask for the names of all the Acts of that year instead.
    */
-  async renamed(name) {
-    if (!/\bAct\b/.test(name)) {
-      const old = await this.get(query("versions", { filter: `name eq ${quote(name)}`, orderby: "start desc", select: "titleId", top: 1 }));
-      return old?.value?.length ? this.get(`${API}/titles('${old.value[0].titleId}')`) : null;
-    }
-    const known = Object.keys(FORMER_NAMES).find((past) => same(past, name));
-    if (known) return this.get(`${API}/titles('${FORMER_NAMES[known]}')`);
+  async search(name) {
+    const titles = async (filter, top) => (await this.get(query("titles", { filter, select: SELECT, top })))?.value || [];
+    const [best] = (await titles(`name eq ${quote(name)}`, 5)).sort((a, b) => rank(a) - rank(b));
+    if (best) return best;
     const year = name.match(/\b(?:19|20)\d\d$/)?.[0];
-    const acts = year && await this.get(query("titles", { filter: `collection eq 'Act' and year eq ${year}`, select: SELECT, top: 500 }));
-    return acts?.value?.find((title) => title.nameHistory?.some((past) => same(past.name, name))) || null;
+    if (/\bAct\b/.test(name)) return year && (await titles(`collection eq 'Act' and year eq ${year}`, 500)).find((title) => title.nameHistory?.some((past) => same(past.name, name)));
+    const old = await this.get(query("versions", { filter: `name eq ${quote(name)}`, orderby: "start desc", select: "titleId", top: 1 }));
+    return old?.value?.length ? this.get(`${API}/titles('${old.value[0].titleId}')`) : null;
   }
 
-  /** Acts with a similar name. Only a suggestion, so a failure here never changes the finding. */
+  /** Acts in force with a similar name. Only a suggestion: rare words count for more, years for less. */
   async similar(name) {
-    const bare = name.replace(/\s+(18|19|20)\d\d$/, "").trim();
-    const common = /^(Act|Acts|Amendment|Regulations?|Rules?|Australian?|Commonwealth|National|Protection|General|Other|with|from|and|the)$/i;
-    const [longest] = bare.split(/[\s(),]+/).filter((word) => word.length > 3 && !common.test(word)).sort((a, b) => b.length - a.length);
-    // The live API refuses startswith() and isInForce together with a collection, so sort here.
-    const ask = async (phrase) => (phrase ? (await this.get(query("titles", { filter: `contains(name,${quote(phrase)}) and collection eq 'Act'`, select: "id,name,collection,isInForce", top: 50 })).catch(() => null))?.value || [] : []);
-    const [whole, part] = await Promise.all([ask(bare), ask(longest === bare ? "" : longest)]);
-    const rank = (title) => (title.isInForce ? 0 : 2) + (/\bAmendment\b|Repeal|Consequential/i.test(title.name) ? 4 : 0) + title.name.length / 200;
-    return (whole.length ? whole : part).sort((a, b) => rank(a) - rank(b)).slice(0, 4).map(({ id, name: title }) => ({ id, name: title }));
+    const words = (text) => new Set(text.toLowerCase().match(/[a-z]{3,}|\d{4}/g)?.map((word) => word.replace(/s$/, "")));
+    const acts = (await carried()).acts.map((title) => [title, words(title)]);
+    const often = {};
+    for (const [, all] of acts) for (const word of all) often[word] = (often[word] || 0) + 1;
+    const weigh = (all) => [...all].reduce((sum, word) => sum + (/\d/.test(word) ? 0.5 : Math.log(1 + acts.length / (often[word] || 1))), 0);
+    const wanted = words(name);
+    return acts.map(([title, all]) => [title, 2 * weigh([...all].filter((word) => wanted.has(word))) / (weigh(all) + weigh(wanted))])
+      .filter(([, score]) => score > 0.45).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([title]) => title);
   }
 
   /** The compilation in force on a date, or the latest published. */
@@ -163,11 +163,7 @@ export class Register {
 }
 
 /** An Act wins over an instrument of the same name, and one in force over one that is not. */
-function pick(titles) {
-  const order = ["Constitution", "Act", "LegislativeInstrument", "NotifiableInstrument"];
-  const rank = (title) => ((order.indexOf(title.collection) + 1) || 9) * 2 + (title.isInForce ? 0 : 1);
-  return titles.sort((a, b) => rank(a) - rank(b))[0];
-}
+const rank = ({ collection, isInForce }) => ((["Constitution", "Act", "LegislativeInstrument", "NotifiableInstrument"].indexOf(collection) + 1) || 9) * 2 + (isInForce ? 0 : 1);
 
 /** The Register keeps Canberra time. */
 export const localDay = (date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(date);

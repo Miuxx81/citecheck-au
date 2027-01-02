@@ -86,9 +86,10 @@ export class Checker {
 
   async findLaw(report, cite, note) {
     const { asAt } = report.input;
-    const alike = (similar) => (similar.length ? [`Similar titles: ${similar.map((title) => title.name).join("; ")}.`] : []);
+    const alike = (similar) => (similar.length ? [`Similar titles: ${similar.join("; ")}.`] : []);
     if (cite.yearMissing) throw new Stop("unverifiable", "no year", ["No year given. The law cannot be identified.", ...alike(await this.register.similar(cite.title))], ["Add the year."]);
     const name = cite.constitution ? "Constitution" : `${cite.title} ${cite.year}`;
+    this.register.warm(name, cite.constitution, asAt).catch(() => {});
     const { title, renamedFrom, similar } = await this.register.findTitle(name, cite.constitution);
     if (!title) {
       throw new Stop(cite.jurisdiction ? "no_basis" : "unverifiable", "title not found", [`No title “${name}” on the Federal Register of Legislation.`, ...alike(similar),

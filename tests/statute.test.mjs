@@ -61,3 +61,14 @@ test("a long section number is read, and an unnumbered heading is not counted as
   assert.equal(act.listed, 1);
   assert.equal(act.provisions[0].number, "44ZZOAAA");
 });
+
+test("closing words in the middle of a list do not cut the rest of it off", () => {
+  const act = consumer();
+  for (const sub of ["(f)", "(g)", "(n)"]) assert.equal(find(act, `Competition and Consumer Act 2010 (Cth) sch 2 s 29(1)${sub}`).status, "found", sub);
+  assert.match(last(find(act, "Competition and Consumer Act 2010 (Cth) sch 2 s 29(1)(f)")), /^relating to goods or services/);
+});
+
+test("a Cyrillic letter in a label is read as the Latin one it looks like", () => {
+  const act = parseAct([{ path: "a", html: '<p class="ActHead5">34B  Papers</p><p class="subsection">(1) A reference to:</p><p class="paragraph">(\u0430) presentation; or</p><p class="paragraph">(b) tabling;</p>' }]);
+  assert.deepEqual(act.provisions[0].lines.map((line) => line.path.join(".")), ["1", "1.a", "1.b"]);
+});
