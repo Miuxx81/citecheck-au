@@ -3,14 +3,14 @@
 import { gzipSync } from "node:zlib";
 const API = "https://api.prod.legislation.gov.au/v1/titles";
 let asked = 0;
-let size = 1000;
+let size = 500;
 async function ask(skip, top) {
   for (let tries = 1; ; tries += 1) {
     if (asked >= 60) throw new Error("Stopped at 60 requests.");
     asked += 1;
     await new Promise((done) => setTimeout(done, 1500 * tries));
     const began = Date.now();
-    const q = `$filter=collection eq 'LegislativeInstrument' and isInForce eq true&$select=id,name,isPrincipal&$orderby=id&$top=${top}&$skip=${skip}`;
+    const q = `$filter=collection eq 'LegislativeInstrument' and isInForce eq true&$select=id,name&$orderby=id&$top=${top}&$skip=${skip}`;
     try {
       const reply = await fetch(`${API}?${q.replace(/ /g, "%20").replace(/'/g, "%27")}`, { signal: AbortSignal.timeout(90000) });
       if (!reply.ok) throw new Error(`status ${reply.status}`);
@@ -26,7 +26,7 @@ for (let skip = 0; ; ) {
   const page = await ask(skip, size);
   if (skip === 0 && page.length < size) size = page.length;
   seen += page.length; skip += page.length;
-  for (const { id, name, isPrincipal } of page) if (isPrincipal && /\b(?:Regulations?|Rules)\b/.test(name) && !/\b(?:Amendments?|Amending|Repeals?)\b/i.test(name)) names[name] = id;
+  for (const { id, name } of page) if (/\b(?:Regulations?|Rules)\b/.test(name) && !/\b(?:Amendments?|Amending|Repeals?)\b/i.test(name)) names[name] = id;
   if (page.length < size) break;
 }
 console.log(`${seen} instruments in force, ${Object.keys(names).length} names of regulations and rules, ${asked} requests`);
