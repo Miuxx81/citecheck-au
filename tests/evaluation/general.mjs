@@ -55,6 +55,46 @@ export const GENERAL_LATER = [
   ["Personal Property Securities Act 2009 (Cth) s 12(1)", "Security interests can take many forms."],
 ];
 
+// A third set, on provisions that no other test uses. Written after the rule was finished, and run once.
+export const GENERAL_LAST = [
+  ["Privacy Act 1988 (Cth) s 13G(1)", "Serious breaches of privacy can lead to heavy penalties."],
+  ["Corporations Act 2001 (Cth) s 588G(2)", "Directors must not let an insolvent company keep trading."],
+  ["Corporations Act 2001 (Cth) s 1043A(1)", "Insiders cannot trade on confidential market information."],
+  ["Corporations Act 2001 (Cth) s 232", "Minority shareholders are protected against oppression."],
+  ["Fair Work Act 2009 (Cth) s 351(1)", "Employers must not discriminate."],
+  ["Fair Work Act 2009 (Cth) s 117(2)", "Workers are entitled to notice before they lose their job."],
+  ["Evidence Act 1995 (Cth) s 76(1)", "Witnesses should give facts and not opinions."],
+  ["Evidence Act 1995 (Cth) s 97(1)", "Tendency evidence is subject to strict conditions."],
+  ["Evidence Act 1995 (Cth) s 118", "Talks with a lawyer are confidential."],
+  ["Copyright Act 1968 (Cth) s 31(1)", "Authors have exclusive rights in their works."],
+  ["Trade Marks Act 1995 (Cth) s 44(1)", "Marks that clash with earlier ones are rejected."],
+  ["Patents Act 1990 (Cth) s 18(1)", "Inventions must be new and useful."],
+  ["Freedom of Information Act 1982 (Cth) s 33", "Documents that threaten national security need not be released."],
+  ["Migration Act 1958 (Cth) s 501(1)", "Visas can be refused on character grounds."],
+  ["Migration Act 1958 (Cth) s 189(1)", "People without a visa are locked up."],
+  ["Income Tax Assessment Act 1997 (Cth) s 118-110(1)", "The family home is generally free of capital gains tax."],
+  ["A New Tax System (Goods and Services Tax) Act 1999 (Cth) s 38-2", "Basic groceries are not taxed."],
+  ["Racial Discrimination Act 1975 (Cth) s 9(1)", "Racism in public life is unlawful."],
+  ["Sex Discrimination Act 1984 (Cth) s 14(1)", "Employers must treat women and men alike when hiring."],
+  ["Disability Discrimination Act 1992 (Cth) s 15(1)", "Job applicants with disabilities are protected."],
+  ["Environment Protection and Biodiversity Conservation Act 1999 (Cth) s 12(1)", "World Heritage sites are protected from damaging projects."],
+  ["Native Title Act 1993 (Cth) s 223(1)", "Native title comes from traditional laws and customs."],
+  ["Spam Act 2003 (Cth) s 16(1)", "Businesses need consent before they send marketing emails."],
+  ["Do Not Call Register Act 2006 (Cth) s 11(1)", "Telemarketers cannot ring registered numbers."],
+  ["Family Law Act 1975 (Cth) s 48(1)", "Divorce is available when a marriage has broken down."],
+  ["Constitution s 51(xx)", "The Commonwealth can regulate companies."],
+  ["Constitution s 117", "States cannot discriminate against people from other States."],
+  ["Constitution s 75(v)", "The High Court can hold federal officials to account."],
+  ["Criminal Code Act 1995 (Cth) sch 1 s 474.17(1)", "Using the phone to harass someone is a crime."],
+  ["Competition and Consumer Act 2010 (Cth) sch 2 s 54(1)", "Products must be of decent quality."],
+  ["Competition and Consumer Act 2010 (Cth) sch 2 s 21(1)", "Businesses must not act unconscionably."],
+  ["Competition and Consumer Act 2010 (Cth) s 46(1)", "Big firms must not abuse their market power."],
+  ["Competition and Consumer Act 2010 (Cth) s 50(1)", "Mergers that harm competition are prohibited."],
+  ["Bankruptcy Act 1966 (Cth) s 43(1)", "Creditors can have a debtor made bankrupt."],
+  ["Insurance Contracts Act 1984 (Cth) s 21(1)", "Customers must tell the insurer about relevant risks."],
+  ["Modern Slavery Act 2018 (Cth) s 16(1)", "Companies must report on slavery in their supply chains."],
+];
+
 /** Right propositions set against a provision on another matter: from another Act, and from the same one. */
 export function misplaced(supported) {
   const law = (citation) => citation.replace(/\s(?:sch|ss?|rr?)\s\d.*$/, "");

@@ -6,7 +6,7 @@ import { readEpub } from "../js/epub.js";
 import { Register } from "../js/frl.js";
 import { parseAct } from "../js/statute.js";
 import { CASES, dangerous, wrong } from "../tests/evaluation/cases.mjs";
-import { GENERAL, GENERAL_LATER, misplaced } from "../tests/evaluation/general.mjs";
+import { GENERAL, GENERAL_LAST, GENERAL_LATER, misplaced } from "../tests/evaluation/general.mjs";
 import { FINAL } from "../tests/evaluation/final.mjs";
 import { breakAct } from "../tests/evaluation/mutate.mjs";
 import { UNSEEN } from "../tests/evaluation/unseen.mjs";
@@ -37,7 +37,8 @@ for (const [name, cases] of [["first set", CASES], ["second set", UNSEEN], ["thi
 const supported = [...CASES, ...UNSEEN, ...FINAL].filter(([truth]) => truth === "supported").map(([, citation, claim]) => [citation, claim]);
 const { others, same } = misplaced(supported);
 const { others: loose } = misplaced([...GENERAL, ...GENERAL_LATER]);
-for (const [name, cases, want] of [["general, first half", GENERAL, "inferred"], ["general, second half", GENERAL_LATER, "inferred"], ["exact words, provision of another Act", others, "no_basis"], ["general words, provision of another Act", loose, "no_basis"], ["exact words, another provision of the same Act", same, "no_basis"]]) {
+const { others: last } = misplaced(GENERAL_LAST);
+for (const [name, cases, want] of [["general, first half", GENERAL, "inferred"], ["general, second half", GENERAL_LATER, "inferred"], ["general, third set", GENERAL_LAST, "inferred"], ["third set, provision of another Act", last, "no_basis"], ["exact words, provision of another Act", others, "no_basis"], ["general words, provision of another Act", loose, "no_basis"], ["exact words, another provision of the same Act", same, "no_basis"]]) {
   const table = {};
   for (const [citation, claim] of cases) {
     const { verdict, elsewhere } = await checker.check({ citation, claim });
