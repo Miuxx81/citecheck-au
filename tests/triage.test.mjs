@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { reportOf } from "../js/report.js";
 import { SAMPLE_ESSAY } from "../js/sample.js";
-import { checkAll, groupOf, jobsOf, pointsOnly } from "../js/triage.js";
+import { GROUPS, checkAll, jobsOf, pointsOnly } from "../js/triage.js";
 import { setUp } from "./helpers.mjs";
 
 const ESSAY = "An entity must notify the Commissioner of an eligible data breach within 72 hours (Privacy Act 1988 (Cth) s 26WK(2)). The matter is governed by the Privacy Act 1988 (Cth) s 6(1).";
@@ -25,7 +25,7 @@ test("results are handed over as they are made, in any order, and returned in th
   assert.deepEqual(seen.map(([, done]) => done), jobs.map((_, i) => i + 1));
   assert.deepEqual(seen.map(([at]) => at).sort(), jobs.map((_, i) => i));
   for (const [at, , report] of seen) assert.equal(reports[at], report);
-  assert.ok(reports.every((report) => ["fix", "confirm", "form", "rest"].includes(groupOf(report))));
+  assert.ok(reports.every(({ verdict }) => GROUPS.some(({ id }) => id === verdict.code)));
 });
 
 test("a long text is cut at the limit, and the page says so", async () => {
@@ -69,13 +69,12 @@ test("Essay Helper asks before it sends, and names what it sends and to whom", (
   assert.ok(!/innerHTML/.test(code), "what another site sends back is never read as markup");
 });
 
-test("when the Register does not answer, no law is listed as having nothing to correct", async () => {
+test("when the Register does not answer, every law is listed as “Cannot verify”", async () => {
   const { register, checker } = setUp();
   const names = await register.names();
   const { jobs } = jobsOf(SAMPLE_ESSAY, names);
   register.fetcher = async () => { throw new TypeError("Failed to fetch"); };
   register.names = async () => names;
   const reports = await checkAll(checker, jobs);
-  assert.deepEqual(reports.slice(0, 6).map((report) => [groupOf(report), report.verdict.code, report.verdict.basis]), Array(6).fill(["unread", "unverifiable", "source unavailable"]));
-  assert.deepEqual(reports.slice(6).map(groupOf), ["form", "form", "form"]);
+  assert.deepEqual(reports.slice(0, 6).map(({ verdict }) => [verdict.code, verdict.basis]), Array(6).fill(["unverifiable", "source unavailable"]));
 });

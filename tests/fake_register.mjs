@@ -100,8 +100,8 @@ export class FakeRegister {
     }
     if (/\/documents\?/.test(address)) {
       const id = address.match(/titleId eq '([^']+)'/)[1];
-      const { start } = VERSIONS[id];
-      return json({ value: [{ titleId: id, start, retrospectiveStart: start, rectificationVersionNumber: 0, uniqueTypeNumber: 0, volumeNumber: 0, sizeInBytes: 1 }] });
+      const { start, registerId } = { ...VERSIONS[id], ...(this.changes.versions?.[id] || {}) };
+      return json({ value: [{ titleId: id, registerId, start, retrospectiveStart: start, rectificationVersionNumber: 0, uniqueTypeNumber: 0, volumeNumber: 0, sizeInBytes: 1 }] });
     }
     match = address.match(/\/documents\(titleid='([^']+)'.*?\)(\/.*)?$/);
     if (match && !match[2]) return this.changes.brokenEpub ? new Response(new Uint8Array([1, 2, 3]), { status: 200 }) : new Response(EPUBS[match[1]](), { status: 200 });

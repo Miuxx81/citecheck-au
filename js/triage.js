@@ -1,6 +1,6 @@
 // One way through for every text: an essay, footnotes, a table, an AI answer, a Word file, or a
 // draft sent by another agent site. It finds the citations, checks each one with the proposition
-// it stands for, and sorts the results by what the writer has to do.
+// it stands for, and hands over each result as soon as it is made.
 import { readFootnotes, resolve } from "./footnotes.js";
 
 export const MOST = 400;
@@ -35,13 +35,5 @@ export async function checkAll(checker, jobs, { asAt = "", onReport = () => {} }
   return reports;
 }
 
-const fixes = ({ form }) => form.issues.some((issue) => issue.level === "fix");
-/** What the writer has to do about a citation, the most pressing first. Each result is in one group. */
-export const GROUPS = [
-  { id: "fix", title: "No basis found", hint: "Correct the citation or the proposition.", test: ({ verdict, repeats }) => verdict.code === "no_basis" || Boolean(repeats?.broken) },
-  { id: "confirm", title: "To confirm", hint: "The citation exists. Read the provision and decide.", test: ({ verdict }) => verdict.code === "inferred" },
-  { id: "unread", title: "Not compared", hint: "The content should have been checked, and was not. The reason is given for each.", test: ({ content, category }) => content.status === "cannot" && category.id !== "unclassified" },
-  { id: "form", title: "Form to correct", hint: "The corrected form is given. The content of the source was not compared with a proposition.", test: (report) => fixes(report) || report.category.id === "unclassified" },
-  { id: "rest", title: "Nothing to correct", hint: "", test: () => true },
-];
-export const groupOf = (report) => GROUPS.find((group) => group.test(report)).id;
+/** The results are grouped by finding, the most pressing first. */
+export const GROUPS = [["no_basis", "No basis found"], ["inferred", "Inferred"], ["unverifiable", "Cannot verify"], ["direct", "Directly supported"], ["exists", "No proposition"]].map(([id, title]) => ({ id, title }));

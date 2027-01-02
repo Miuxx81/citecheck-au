@@ -60,7 +60,7 @@ await page.route("https://api.otari.ai/**", async (route) => {
   waiting -= 1;
 });
 await page.goto("http://127.0.0.1:8093/");
-await page.waitForSelector("#samples button");
+await page.waitForSelector("nav [aria-current]", { state: "attached" });
 await view("assistant");
 await page.locator("#agent-app input[placeholder*=\"API key\"]").fill("placeholder-not-a-key");
 await page.getByRole("button", { name: "Save and start" }).click();
@@ -77,7 +77,10 @@ async function ask(text) {
 await view("check");
 const desk = () => page.evaluate(async () => (await import("/js/app.js")).App.desk.rows());
 
-await page.locator("#samples button").first().click();
+await page.check("#mode-one");
+await page.fill("#citation", "Competition and Consumer Act 2010 (Cth) s 18");
+await page.fill("#claim", "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.");
+await page.click("#check-button");
 await page.waitForFunction(() => !document.querySelector("#check-button").disabled);
 const before = (await desk())[0];
 // Two kinds of test. The page must hold whatever the model does. How well the model works

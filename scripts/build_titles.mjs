@@ -1,5 +1,5 @@
 // Makes data/titles.js from the Register's own title records: the principal Acts in force, and
-// every name an Act has had before its present one. The Register takes a second or more to find a
+// every name an Act has had before its present one, and the regulations and rules in force. The Register takes a second or more to find a
 // title, and up to half a minute to search old or similar names, so the site carries these. Run
 // it again from time to time: npm run names
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -45,11 +45,26 @@ for (let year = 1901; year <= Number(today.slice(0, 4)); year++) {
 if (acts < 10000) throw new Error(`Only ${acts} Acts came back, so the list would be short.`);
 // A name that another Act has now is that Act's.
 for (const name of Object.keys(names)) if (present.has(name)) delete names[name];
+// The Register cannot pick regulations out of its instruments by name, so every one in force is
+// read, 500 at a time with a pause. An exemption from regulations is not one of them.
+const rules = {};
+const RULE = /\b(?:Regulations?|Rules)(?:\s*\([^)]*\))*(?:\s+\d{4})?(?:\s*\((?:No\.?|Statutory)[^)]*\))*(?:\s+\d{4})?$/;
+const ABOUT = /\b(?:Amendments?|Amending|Repeals?|Proclamation|determination under|Exemption from)\b|\bExemption\b.*\bunder|\bInstrument\b.*\bunder\b|\(Regulation\) Act/i;
+for (let skip = 0; ; skip += PAGE) {
+  const page = await ask({ filter: "collection eq 'LegislativeInstrument' and isInForce eq true", select: "id,name", orderby: "id", top: PAGE, skip });
+  for (const { id, name } of page) if (RULE.test(name) && !ABOUT.test(name)) rules[name] = id;
+  // A page can come back one short, so only an empty one is the end.
+  if (!page.length) break;
+  await new Promise((done) => setTimeout(done, 1500));
+}
+if (Object.keys(rules).length < 900) throw new Error(`Only ${Object.keys(rules).length} regulations came back, so the list would be short.`);
 const list = (entries) => JSON.stringify(Object.fromEntries(Object.entries(entries).sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, id]) => [name, [id].flat()[0]]))).replace(/","/g, '",\n"');
 mkdirSync("data", { recursive: true });
 writeFileSync("data/titles.js", `// Made by scripts/build_titles.mjs from the Federal Register of Legislation (CC BY 4.0), ${today}.
 // Names with their identifiers, to find a law quickly. The Register's own answer always decides.
 export const ACTS = ${list(inForce)};
 export const FORMER = ${list(names)};
+// Regulations and rules in force.
+export const RULES = ${list(rules)};
 `);
-console.log(`${acts} Acts, ${Object.keys(inForce).length} principal Acts in force, ${Object.keys(names).length} former names, read ${today}.`);
+console.log(`${acts} Acts, ${Object.keys(inForce).length} principal Acts in force, ${Object.keys(names).length} former names, ${Object.keys(rules).length} regulations and rules, read ${today}.`);

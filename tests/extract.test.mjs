@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ACTS, FORMER } from "../data/titles.js";
+import { ACTS, FORMER, RULES } from "../data/titles.js";
 import { checkForm } from "../js/aglc.js";
 import { parseCitation } from "../js/citation.js";
 import { separate } from "../js/extract.js";
@@ -22,7 +22,7 @@ import { LAYOUTS_LATER } from "./layouts-later.mjs";
 import { measure } from "./bulk.mjs";
 import { setUp } from "./helpers.mjs";
 
-const names = new ActNames([...Object.keys(ACTS), ...Object.keys(FORMER)]);
+const names = new ActNames([...Object.keys(ACTS), ...Object.keys(FORMER), ...Object.keys(RULES)]);
 const written = ({ clean, name }) => (checkForm(parseCitation(clean), name ? { name } : null).corrected || "").replace(/\*/g, "");
 
 for (const { text, want } of [...PROSE, ...PROSE_LATER, ...PROSE_HAND, ...PROSE_HAND_LATER, ...PROSE_HAND_LAST, ...PROSE_HAND_FINAL]) {
@@ -89,6 +89,17 @@ test("an answer in Markdown: bold, headings, bullets, numbered items and a list 
 test("text in Chinese: each pinpoint stays with the Act beside it", () => {
   const { found } = read("根据《2001年公司法》（Corporations Act 2001 (Cth)）第180(1)条，董事必须谨慎行事。《隐私法》（Privacy Act 1988 (Cth)）第26WK条规定，实体须尽快通知专员。");
   assert.deepEqual(found, [["¶1", "Corporations Act 2001 (Cth) s 180(1)", "董事必须谨慎行事"], ["¶1", "Privacy Act 1988 (Cth) s 26WK", "实体须尽快通知专员"]]);
+});
+
+test("regulations and rules with brackets in their names are read whole", () => {
+  for (const [typed, want] of [
+    ["Under Income Tax Assessment (1997 Act) Regulations 2021 (Cth) s 5, fees apply.", "Income Tax Assessment (1997 Act) Regulations 2021 (Cth) s 5"],
+    // No such regulations. The name is still given whole, and not as "Act) Regulations 2025".
+    ["Under Integrated Income Tax Assessment (1936 Act) Regulations 2025 (Cth) s 141, fees apply.", "Integrated Income Tax Assessment (1936 Act) Regulations 2025 (Cth) s 141"],
+    ["The estate vests: Insolvency Practice Rules (Bankruptcy) 2016 (Cth) s 42-5.", "Insolvency Practice Rules (Bankruptcy) 2016 (Cth) s 42-5"],
+    ["Fees apply (s 82 of the ASIC Market Integrity Rules (Futures Markets), which the licensee ignored).", "ASIC Market Integrity Rules (Futures Markets) 2017 (Cth) s 82"],
+    ["Fees apply: Fair Work Regulatiosn 2009 (Cth) s 2.01.", "Fair Work Regulations 2009 (Cth) s 2.01"],
+  ]) assert.deepEqual(separate(typed, names).parts.map((one) => one.clean.replace(/\.$/, "")), [want]);
 });
 
 test("thousands of generated paragraphs: at least 99% of citations found, and none read as another law", () => {

@@ -10,10 +10,13 @@ export const withoutBold = (text) => text.replace(/\*\*\*(.+?)\*\*\*/g, "*$1*").
 export const tidyInput = (text) => withoutBold(String(text ?? "")).replace(/[\uff01-\uff5e]/g, (sign) => String.fromCharCode(sign.charCodeAt(0) - 0xfee0)).replace(/[\u3000\u00a0\u202f\u2009]/g, " ").replace(/[\u200b\u00ad\ufeff]/g, "").replace(/[《》〈〉【]/g, "").replace(/】/g, " ").replace(/第\s*(\d+[A-Z]*(?:\([\dA-Za-z]+\))*)\s*条/g, " s $1 ").replace(/\)(?=[A-Za-z])/g, ") ").replace(/([\u4e00-\u9fff])(?=[A-Za-z(])/g, "$1 ").replace(/([A-Za-z\d)])(?=[\u4e00-\u9fff])/g, "$1 ").replace(/([\u4e00-\u9fff][,:;])(?=[A-Za-z\d(])/g, "$1 ").replace(/([\u4e00-\u9fff])[—–-]+(?=[A-Za-z])/g, "$1 — ").replace(/、/g, ", ").replace(/。/g, ". ").replace(/(?<=[a-z]{3}[.;][”’"]?)(?=[A-Z][a-z]+ )/g, " ")
   .replace(/\b(Act|Regulations?|Rules|Code)(?=(?:18|19|20)\d\d)/gi, "$1 ").replace(/((?:18|19|20)\d\d)\((?=[A-Za-z])/g, "$1 (").replace(/(\((?:Cth|NSW|Vic|Qld|SA|WA|Tas|ACT|NT)\.?\))(?=[a-z])/gi, "$1 ").replace(new RegExp(`\\b(Act|Regulations?|Rules|Code)\\s*\\((Cth|Commonwealth|NSW|Vic|Qld|SA|WA|Tas|ACT|NT)\\)\\s*(${YEAR})\\b`, "gi"), "$1 $3 ($2)").replace(/[ \t]+/g, " ").trim();
 
-const KIND = "Acts?|Regulations?|Rules|Code|Ordinance|Determination|Bill|Standards?|Instrument|Principles";
-const NUMBER_TITLE = "(?:\\s*\\(\\s*No\\.?\\s*\\d+\\s*\\))?";
+// "Regulatiosn", "Regultions", "Reggulations": one slip in the word still says where the name ends.
+const SLIPS = ["Regulation", "Regulations"].flatMap((word) => Array.from(word.slice(1), (letter, i) => { const [before, after] = [word.slice(0, i + 1), word.slice(i + 2)]; return [before + after, before + letter + letter + after, before + after.slice(0, 1) + letter + after.slice(1)]; }).flat()).filter((word) => !/^Regulations?$/.test(word)).join("|");
+const KIND = `Acts?|Regulations?|Rules|Code|Ordinance|Determination|Bill|Standards?|Instrument|Principles|${SLIPS}`;
+// "Act (No 2) 1990", and "Rules (Bankruptcy) 2016".
+const NUMBER_TITLE = "(?:\\s*\\(\\s*No\\.?\\s*\\d+\\s*\\)|(?<=Rules|Regulations)(?:\\s*\\([A-Z][^()]{1,60}\\))+)?";
 const LAW = new RegExp(`\\b((?:${KIND})\\b${NUMBER_TITLE})\\*?,?\\s*[([]?\\s*(${YEAR})\\b[)\\]]?\\*?`, "gi");
-const LAW_NO_YEAR = /\b((?:Act|Regulations?|Rules|Code)\b(?:\s*\(\s*No\.?\s*\d+\s*\))?)\*?(?!\s*[([]?\s*(?:(?:18|19|20)\d\d|No\b))/gi;
+const LAW_NO_YEAR = /\b((?:Act|Regulations?|Rules|Code)\b(?:\s*\(\s*No\.?\s*\d+\s*\)|(?<=Rules)\s*\((?!Cth\b)[A-Z][^()]{3,60}\)(?=[\s*]*(?:\(Cth\)|Cth\b|,|s)))?)\*?(?!\s*[([]?\s*(?:(?:18|19|20)\d\d|No\b)|(?:\s*\([A-Z][^()]{1,60}\))+,?\s*(?:18|19|20)\d\d)/gi;
 const NAMED = /\b(?:the )?(Commonwealth of Australia Constitution Act(?! (?:18|19|20)\d\d)|(?:Australian |Commonwealth )?Constitution(?: of (?:Australia|the Commonwealth(?: of Australia)?))?)\b(?! Act\b)|\b(Aust(?:ralian|\.)? Consumer Law|ACL|Criminal Code(?=\s*\(Cth\)))\b/gi;
 // "the Australian Consumer Law (Schedule 2 to the Competition and Consumer Act 2010 (Cth))", and the other way round.
 const ACL_NAME = "(?:Australian Consumer Law|ACL)";
@@ -24,7 +27,7 @@ const UNIT = "(?:ss?|sections?|secs?|sub-?s(?:ection)?s?|pts?|parts?|divs?|divis
 const PIN_AHEAD = new RegExp(`^[\\s,:–—-]*(?:63 (?:&|and) 64 Vict,? c 12,?\\s*)?\\(?(?:at\\s+|covering\\s+(?=cl))?(?=${UNIT}\\.?\\s*[(\\dIVX])`, "i");
 const PIN_BEHIND = new RegExp(`(?<![\\w-])${UNIT}\\.?\\s*[\\dIVX]`, "gi");
 const LINK = /[\s,]*(?:\b(?:of|in|under|to|from)\b)?[\s,]*(?:\bthe\b)?[\s*]*$/i;
-const JOINING = new Set(["of", "and", "the", "for", "to", "in", "on", "at", "with", "by", "from", "&", "a", "an"]);
+const JOINING = new Set(["of", "and", "or", "the", "for", "to", "in", "on", "at", "with", "by", "from", "&", "a", "an"]);
 const CASE_JOINING = new Set(["of", "and", "the", "for", "&", "ex", "parte", "rel", "de", "van", "von", "der", "la"]);
 // Words that open a sentence or introduce a source, and belong to neither its name nor the parties'.
 const OPENING = /^(?:under|in|see|by|per|pursuant|section|sections|as|and|but|while|when|where|if|although|since|because|an?|the(?! (?:queen|king)\b)|cf|also|eg|contra|compare|following|applying|citing|however|thus|here|this|that|these|both|or|so|for|from|to|of|with|on|at|accordingly|similarly|whether|unless|until|once|after|before|how|why|what|which|who|not|only|even|then|yet|still|indeed|moreover|further|therefore|hence|compare|does|do|did|is|are|was|were|e\.?g\.?,?)[,:]?$/i;
@@ -44,6 +47,13 @@ function nameStart(text, from, end, joining) {
   let first = words.length;
   while (first > 0) {
     const { word, at } = words[first - 1];
+    // "(1997 Act) Regulations 2021": the bracket is in the middle of the name, and goes back to where it opens.
+    if (/^[^(]*\)$/.test(word)) {
+      let open = at + word.length - 2;
+      for (let depth = 1; depth && open >= from; open -= 1) depth += text[open] === ")" ? 1 : text[open] === "(" ? -1 : 0;
+      const back = words.findLastIndex((one) => one.at <= open + 1);
+      if (open >= from && back >= 0 && back < first - 1) { first = back; continue; }
+    }
     // "(see Smith v Jones": the bracket opens around the citation and is not part of the name.
     if (/^[([]/.test(word) && word.split(/[([]/).length > word.split(/[)\]]/).length) { if (/^[([][*‘“"]?[A-Z]/.test(word)) { first -= 1; words[first] = { word: word.slice(1), at: at + 1 }; } break; }
     const bare = word.replace(/^[*‘’'“"([]+/, "");
@@ -119,8 +129,8 @@ function laws(text, names, taken) {
   for (const head of text.matchAll(ACL_IN_FULL)) put(head.index, head.index + head[0].length, "Competition and Consumer Act 2010", { known: true, match: "code", inside: " sch 2" });
   for (const head of text.matchAll(LAW)) {
     const end = head.index + head[0].length;
-    const from = Math.max(floor(head.index), head.index - 220);
-    const words = [...text.slice(from, head.index + head[1].length).matchAll(/\S+/g)].filter(([word]) => /^[^\u4e00-\u9fff]*[A-Za-z\d]/.test(word)).map((one) => from + one.index).slice(-18);
+    const from = Math.max(floor(head.index), head.index - 300);
+    const words = [...text.slice(from, head.index + head[1].length).matchAll(/\S+/g)].filter(([word]) => /^[^\u4e00-\u9fff]*[A-Za-z\d]/.test(word)).map((one) => from + one.index).slice(-28);
     const place = text.slice(end).match(JURISDICTION_AT)?.[1];
     const ours = !place || /^c/i.test(place);
     const at = (start) => `${text.slice(start, head.index + head[1].length)} ${head[2]}`;
@@ -151,8 +161,8 @@ function laws(text, names, taken) {
   // An Act named without its year counts as a citation only with a pinpoint beside it.
   for (const head of text.matchAll(LAW_NO_YEAR)) {
     const end = head.index + head[1].length;
-    const from = Math.max(floor(head.index), head.index - 220);
-    const words = [...text.slice(from, end).matchAll(/\S+/g)].filter(([word]) => /^[^\u4e00-\u9fff]*[A-Za-z\d]/.test(word)).map((one) => from + one.index).slice(-18);
+    const from = Math.max(floor(head.index), head.index - 300);
+    const words = [...text.slice(from, end).matchAll(/\S+/g)].filter(([word]) => /^[^\u4e00-\u9fff]*[A-Za-z\d]/.test(word)).map((one) => from + one.index).slice(-28);
     const place = text.slice(end).replace(/^\*/, "").match(JURISDICTION_AT)?.[1];
     if (place && !/^c/i.test(place)) continue;
     const start = words.find((one) => names.named(text.slice(one, end)).length);

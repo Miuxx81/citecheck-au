@@ -3,14 +3,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SAMPLE_ESSAY } from "../js/sample.js";
 import { VERDICTS } from "../js/support.js";
-import { checkAll, groupOf, jobsOf } from "../js/triage.js";
+import { GROUPS, checkAll, jobsOf } from "../js/triage.js";
 import { CASES } from "./evaluation/cases.mjs";
 import { FINAL } from "./evaluation/final.mjs";
 import { UNSEEN } from "./evaluation/unseen.mjs";
+import { shared, table } from "../evaluation/tables.mjs";
 import { file, newDesk, setUp } from "./helpers.mjs";
 
 const LABELS = ["Directly supported", "Inferred", "No basis found", "Cannot verify"];
-const pages = ["index.html", "method.html", "README.md", "citecheck_au.hocon", "essay-helper/essay_helper.hocon", "js/app.js", "js/checker.js", "js/support.js", "js/desk.js", "js/agent-tools.js"];
+const pages = ["index.html", "method.html", "README.md", "citecheck_au.hocon", "essay-helper/essay_helper.hocon", "js/app.js", "js/view.js", "js/checker.js", "js/support.js", "js/desk.js", "js/agent-tools.js"];
 
 test("the page, the method page, the README and the agents use the same four findings", () => {
   assert.deepEqual(Object.values(VERDICTS).map((one) => one.label), LABELS);
@@ -28,11 +29,9 @@ test("a check without a proposition says that it is not a finding", async () => 
 });
 
 test("the first screen says what is not checked, and what is needed", () => {
-  const page = file("index.html");
-  const top = page.split("<form")[0].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  assert.match(top, /Form Every kind of source in AGLC4\. Content Commonwealth legislation only, against the official text\. Cases, State and Territory law and secondary sources are not opened\. No account or AI key needed\./);
-  assert.match(page, /Leave blank for today’s law\./);
-  assert.match(page, /<h2 id="example-title">Sample essay<\/h2>/);
+  const first = file("index.html").split('<section id="record"')[0].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  assert.match(first, /Commonwealth legislation is checked against its official text\. Cases, State and Territory law and secondary sources are checked for AGLC4 form only\./);
+  assert.match(first, /No account or key needed\. Your text stays in this browser\. The Register receives only the names of laws\./);
 });
 
 test("an inferred finding says first that the citation exists, and never that the proposition is right", async () => {
@@ -68,15 +67,20 @@ test("the sample essay on the first screen is what the checker finds", async () 
   const { checker, register } = setUp();
   const { jobs } = jobsOf(SAMPLE_ESSAY, await register.names());
   const reports = await checkAll(checker, jobs);
-  assert.deepEqual(reports.map((report) => [report.place, groupOf(report), report.verdict.basis]), [
-    ["1", "fix", "different topic"], ["2", "confirm", "few words in common"], ["3", "fix", "figure missing"], ["4", "fix", "another year"], ["5", "fix", "title not found"],
-    ["6", "rest", "verbatim"], ["7", "form", "case law"], ["8", "form", "other source"], ["9", "form", "repeat reference"]]);
-  const shown = [...file("index.html").match(/<article id="example"[\s\S]*?<\/article>/)[0].matchAll(/<li data-verdict="(\w+)"><p class="law">(.*?)\.<\/p><p>(.*?)<\/p><p class="found">(.*?)<\/p>/g)].map(([, code, claim, cite, found]) => ({ code, claim, cite: cite.replace(/<[^>]+>/g, ""), found }));
-  assert.equal(shown.length, 3);
-  for (const { code, claim, cite, found } of shown) {
-    const report = reports.find(({ input }) => input.citation.startsWith(cite) && input.claim === claim);
-    assert.equal(report?.verdict.code, code, claim);
-    const evidence = `${report.verdict.reasons.join(" ")} ${report.location?.heading || ""} ${report.elsewhere.map(({ pin }) => pin).join(" ")}`;
-    for (const words of found.match(/“[^”]+”|sch 2 s 18\(1\)|No Act of this name|meetings/g)) assert.match(evidence, new RegExp(words === "No Act of this name" ? "^No title" : words.replace(/[“”]/g, "").replace(/[()]/g, "\\$&"), "i"), words);
-  }
+  assert.deepEqual(reports.map((report) => [report.place, report.verdict.code, report.verdict.basis]), [
+    ["1", "no_basis", "different topic"], ["2", "inferred", "few words in common"], ["3", "no_basis", "figure missing"], ["4", "no_basis", "another year"], ["5", "no_basis", "title not found"],
+    ["6", "direct", "verbatim"], ["7", "unverifiable", "case law"], ["8", "unverifiable", "other source"], ["9", "unverifiable", "repeat reference"]]);
+  // The counts that the page, the report, the video and the submission give.
+  assert.deepEqual(GROUPS.map(({ id, title }) => `${reports.filter(({ verdict }) => verdict.code === id).length} ${title}`), ["4 No basis found", "1 Inferred", "3 Cannot verify", "1 Directly supported", "0 No proposition"]);
+  const [, claim, cite, found] = file("index.html").match(/<article id="example"[\s\S]*?<p class="law">(.*?)\.<\/p>\s*<p class="cited">(.*?)\.<\/p>\s*<p class="why">The Act says “(.*?)”\.<\/p>/);
+  const report = reports.find(({ input }) => input.claim === claim);
+  assert.equal(report.verdict.code, "no_basis");
+  assert.ok(report.input.citation.startsWith(cite.replace(/<[^>]+>/g, "")));
+  assert.ok(report.verdict.reasons.join(" ").includes(`“${found}”`));
+});
+
+test("the report on AI answers gives the figures that its data gives", () => {
+  const report = file("evaluation/README.md");
+  for (const row of [...table(), ...table(shared)]) assert.ok(report.includes(row), row);
+  assert.deepEqual(shared, ["q04", "q05", "q06", "q07", "q09", "q10"]);
 });

@@ -17,6 +17,7 @@ page.on("pageerror", (error) => faults.push(error.message));
 try {
   const began = Date.now();
   await page.goto(address, { waitUntil: "load", timeout: 30000 });
+  await page.waitForSelector("nav [aria-current]", { state: "attached" });
   await page.locator("[data-sample-essay]").first().click();
   await page.waitForFunction(() => document.querySelectorAll("#result .row").length === 9 && !document.querySelector("#check-button").disabled, null, { timeout: 90000 });
   const found = Object.fromEntries(await page.locator("#result .row").evaluateAll((all) => all.map((one) => [one.querySelector(".number").textContent, [one.dataset.verdict, one.querySelector(".why").textContent]])));

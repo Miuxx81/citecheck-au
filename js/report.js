@@ -1,7 +1,7 @@
 // The report: one file with every result, its evidence and who signed it. It opens in any browser,
 // prints, and holds no script.
 import { VERDICTS } from "./support.js";
-import { GROUPS, groupOf } from "./triage.js";
+import { GROUPS } from "./triage.js";
 
 const safe = (text) => String(text ?? "").replace(/[&<>"]/g, (sign) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[sign]));
 const italic = (text) => safe(text).replace(/\*([^*]+)\*/g, "<i>$1</i>");
@@ -29,9 +29,9 @@ function one({ id, report, readings = [], decision }) {
 /** :return: The report as one HTML document. */
 export function reportOf(items, now = new Date()) {
   const ordered = [...items].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
-  const groups = GROUPS.map((group) => [group, ordered.filter((item) => groupOf(item.report) === group.id)]).filter(([, some]) => some.length);
+  const groups = GROUPS.map((group) => [group, ordered.filter((item) => item.report.verdict.code === group.id)]).filter(([, some]) => some.length);
   return `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CiteCheck AU report</title><style>
-body{max-width:46rem;margin:2rem auto;padding:0 1.25rem;color:#1C2434;font:400 1rem/1.5 Georgia,"Times New Roman",serif}h1,h2,h3{color:#1C3557;line-height:1.25}h1{font-size:1.75rem;margin-bottom:.25rem}h2{font-size:1.25rem;margin:2rem 0 0;padding-top:.75rem;border-top:2px solid #1C3557}h3{font-size:1.0625rem;margin:1.5rem 0 .25rem}article{break-inside:avoid-page}dl{display:grid;grid-template-columns:10rem minmax(0,1fr);gap:.2rem 1rem;margin:0}dt{color:#5B6373}dd{margin:0;overflow-wrap:anywhere}blockquote{margin:0;padding-left:.75rem;border-left:3px solid #B08D4F}blockquote p{margin:0 0 .25rem}@media(max-width:36rem){dl{display:block}dt{margin-top:.5rem}}
+body{max-width:46rem;margin:2rem auto;padding:0 1.25rem;color:#1a1a1a;font:400 1rem/1.5 Georgia,"Times New Roman",serif}h1,h2,h3{line-height:1.25}h1{font-size:1.75rem;margin-bottom:.25rem}h2{font-size:1.25rem;margin:2rem 0 0;padding-top:.75rem;border-top:1px solid}h3{font-size:1.0625rem;margin:1.5rem 0 .25rem}article{break-inside:avoid-page}dl{display:grid;grid-template-columns:10rem minmax(0,1fr);gap:.2rem 1rem;margin:0}dt{color:#595959}dd{margin:0;overflow-wrap:anywhere}blockquote{margin:0;padding-left:.75rem;border-left:1px solid #595959}blockquote p{margin:0 0 .25rem}@media(max-width:36rem){dl{display:block}dt{margin-top:.5rem}}
 </style></head><body><h1>CiteCheck AU report</h1><p>${ordered.length} ${ordered.length === 1 ? "citation" : "citations"}, ${day(now)}. ${groups.map(([group, some]) => `${group.title}: ${some.length}`).join(". ")}.</p>
 <p>Form is checked against AGLC4 for every citation. Content is checked for Commonwealth legislation only, against the Federal Register of Legislation. The check compares wording and does not reason about law. Not legal advice. Legislation: © Commonwealth of Australia, CC BY 4.0.</p>
 ${groups.map(([group, some]) => `<section><h2>${safe(group.title)} (${some.length})</h2>${some.map(one).join("")}</section>`).join("")}</body></html>`;

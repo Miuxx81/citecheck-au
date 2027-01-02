@@ -1,15 +1,16 @@
-import { readEpub } from "../js/epub.js"; import { parseAct } from "../js/statute.js"; import { indexOf } from "../js/support.js";
-const API = "https://api.prod.legislation.gov.au/v1"; const t0 = performance.now();
-const get = async (label, url, kind = "json") => { const b = performance.now(); const r = await fetch(url); const body = await (kind === "json" ? r.json() : r.arrayBuffer()); console.log(`REQ ${label} ${r.status} ${Math.round(performance.now() - b)} ms ${kind === "json" ? JSON.stringify(body).length : body.byteLength} B | cache-control=${r.headers.get("cache-control")} etag=${r.headers.get("etag")} age=${r.headers.get("age")} enc=${r.headers.get("content-encoding")} ranges=${r.headers.get("accept-ranges")}`); return body; };
-for (const [name, id] of [["CCA", "C2004A00109"], ["Privacy", "C2004A03712"], ["Constitution", "C2004Q00685"], ["Corporations", "C2004A00818"]]) {
-  const v = await get(`${name} version`, `${API}/versions/Find(titleId='${id}',asAtSpecification='Latest')`);
-  const q = (f, extra = "") => `${API}/documents?$filter=${encodeURIComponent(f)}&$orderby=${encodeURIComponent("start desc,volumeNumber asc,rectificationVersionNumber desc")}&$select=titleId,registerId,start,retrospectiveStart,rectificationVersionNumber,uniqueTypeNumber,volumeNumber,sizeInBytes${extra}`;
-  const now = await get(`${name} documents of version`, q(`titleId eq '${id}' and registerId eq '${v.registerId}' and format eq 'Epub' and type eq 'Primary'`));
-  const any = await get(`${name} latest documents`, q(`titleId eq '${id}' and format eq 'Epub' and type eq 'Primary'`, "&$top=20"));
-  console.log("   version", v.registerId, v.start, "| latest list", any.value?.slice(0, 6).map((x) => `${x.registerId}/${x.start?.slice(0, 10)}/v${x.volumeNumber}/${x.sizeInBytes}`).join(" "));
-  const docs = now.value.filter((x, i, all) => all.findIndex((o) => o.volumeNumber === x.volumeNumber) === i);
-  const b = performance.now();
-  const parts = await Promise.all(docs.map((x) => get(`${name} epub v${x.volumeNumber}`, `${API}/documents(titleid='${x.titleId}',start=${x.start},retrospectivestart=${x.retrospectiveStart},rectificationversionnumber=${x.rectificationVersionNumber},type='Primary',uniqueTypeNumber=${x.uniqueTypeNumber},volumeNumber=${x.volumeNumber},format='Epub')`, "bytes")));
-  const c = performance.now(); const read = (await Promise.all(parts.map(readEpub))).flat(); const d = performance.now(); const act = parseAct(read); const e = performance.now(); indexOf(act); const f = performance.now();
-  console.log(`   TIME ${name}: download ${Math.round(c - b)}, unzip ${Math.round(d - c)}, parse ${Math.round(e - d)}, index ${Math.round(f - e)} ms; html ${read.reduce((n, x) => n + x.html.length, 0)} chars, ${act.provisions.length} provisions, kept JSON ${JSON.stringify(act).length}`);
+const API = "https://api.prod.legislation.gov.au/v1";
+const q = (o) => Object.entries(o).map(([k, v]) => `$${k}=${encodeURIComponent(v)}`).join("&");
+const t = async (label, url) => { const b = performance.now(); try { const r = await fetch(url, { signal: AbortSignal.timeout(40000) }); const x = await r.text(); let n = ""; try { n = JSON.parse(x).value?.length ?? ""; } catch {} console.log(`REQ ${label} | ${r.status} | ${Math.round(performance.now() - b)} ms | ${x.length} B | ${n} rows | ${r.ok ? "" : x.slice(0, 160)}`); } catch (e) { console.log(`REQ ${label} | ${e.message} ${Math.round(performance.now() - b)} ms`); } await new Promise((d) => setTimeout(d, 400)); };
+const S = "id,name,collection,status,isInForce,nameHistory";
+for (const name of ["Privacy Protection Act 1997", "Privacy Act 1998", "Trade Practices Act 1974"]) {
+  const y = name.slice(-4);
+  for (let i = 0; i < 2; i++) {
+    await t(`${name} name eq`, `${API}/titles?${q({ filter: `name eq '${name}'`, select: S, top: 5 })}`);
+    await t(`${name} name eq + collection`, `${API}/titles?${q({ filter: `collection eq 'Act' and name eq '${name}'`, select: S, top: 5 })}`);
+    await t(`${name} name eq + collection + year`, `${API}/titles?${q({ filter: `collection eq 'Act' and year eq ${y} and name eq '${name}'`, select: S, top: 5 })}`);
+    await t(`${name} year list`, `${API}/titles?${q({ filter: `collection eq 'Act' and year eq ${y}`, select: S, top: 500 })}`);
+    await t(`${name} year list, names only`, `${API}/titles?${q({ filter: `collection eq 'Act' and year eq ${y}`, select: "id,nameHistory", top: 500 })}`);
+    await t(`${name} history any`, `${API}/titles?${q({ filter: `collection eq 'Act' and year eq ${y} and nameHistory/any(n: n/name eq '${name}')`, select: S, top: 5 })}`);
+  }
 }
+for (const id of ["C2004A00109", "C2004A03712"]) for (let i = 0; i < 2; i++) await t(`title ${id}`, `${API}/titles('${id}')`);
