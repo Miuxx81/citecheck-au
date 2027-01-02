@@ -27,7 +27,8 @@ test("a check without a proposition says that it is not a finding", async () => 
 
 test("the first screen says what is not checked, and what is needed", () => {
   const page = file("index.html");
-  assert.match(page.split("<form")[0], /Cases and state or territory law are not checked\. No account or AI key needed\./);
+  const top = page.split("<form")[0].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  assert.match(top, /Form Every kind of source in AGLC4\. Content Commonwealth legislation only, against the official text\. Cases, State and Territory law and secondary sources are not opened\. No account or AI key needed\./);
   assert.match(page, /Leave blank for today’s law\./);
   assert.match(page, /<h2 id="example-title">Example check<\/h2>/);
 });

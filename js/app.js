@@ -3,30 +3,28 @@
 import { Checker } from "./checker.js";
 import { parseCitation, splitCitations } from "./citation.js";
 import { Desk, KEY } from "./desk.js";
+import { button, copies, el, ending, link, withItalics, written } from "./dom.js";
 import { readEpub } from "./epub.js";
+import { readFootnotes, resolve } from "./footnotes.js";
 import { Register } from "./frl.js";
+import { entry, summary } from "./list.js";
 import { parseAct } from "./statute.js";
+import { suggestActs } from "./suggest.js";
 import { VERDICTS, indexOf } from "./support.js";
 
 const SAMPLES = [
   ["Wrong section", "Competition and Consumer Act 2010 (Cth) s 18", "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive."],
   ["No such Act", "Privacy Protection Act 1997 (Cth) s 12", ""],
   ["Exact quote", "Constitution s 92", "Trade among the States “shall be absolutely free”."],
+  ["Footnotes", [
+    "1 Mabo vs Queensland (No 2) (1992) 175 CLR 1, p 42.", "2 Ibid, 45.", "3 Privacy Act 1988 (Cth) section 6(1).", "4 Jane Citizen, \"Copyright in crisis\" (2014) 35(2) MULR 123, 125.",
+    "5 Above n 4, 130.", "6 Retail Leases Act 2003 (Vic) s 52.", "7 Convention on the Rights of the Child, opened for signature 20 November 1989, 1577 UNTS 3 (entered into force 2 September 1990) art 3.", "8 Citizen (n 12) 131.", "9 Notes from the seminar.",
+  ].join("\n")],
 ];
+const MOST = 400;
 const VIEWS = ["check", "record", "assistant"];
 const $ = (selector) => document.querySelector(selector);
 
-/** Make an element. Text is always set as text, so nothing from a source runs as code. */
-function el(tag, attributes = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [name, value] of Object.entries(attributes)) {
-    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
-    else if (value !== null && value !== undefined && value !== false) node.setAttribute(name, value === true ? "" : value);
-  }
-  node.append(...children.flat(3).filter((child) => child || child === 0));
-  return node;
-}
-const button = (text, onclick, attributes = {}) => el("button", { type: "button", onclick, ...attributes }, text);
 const niceDay = (day) => new Date(day.length > 10 ? day : `${day}T12:00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" });
 
 const browserStore = (name) => { try { return window[name]; } catch { return null; } /* A private window can block it. */ };
@@ -64,7 +62,7 @@ export class App {
     App.shown = [];
     App.desk.onChange = () => { App.showRecord(); if (!$("#result").contains(document.activeElement?.closest("form"))) App.show(App.shown); };
     $("#samples").append(...SAMPLES.map((sample) => {
-      const ahead = () => App.readAhead(sample[1]);
+      const ahead = () => App.readAhead(sample.length > 2 ? sample[1] : "Privacy Act 1988 (Cth)");
       return button(sample[0], () => App.useSample(sample), { class: "plain", onpointerenter: ahead, onfocus: ahead });
     }));
     for (const type of ["pointerover", "focusin", "click"]) $("#result").addEventListener(type, light);
@@ -72,9 +70,12 @@ export class App {
     form.addEventListener("submit", (event) => { event.preventDefault(); App.submit(); });
     form.addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); App.submit(); } });
     form.addEventListener("change", App.setMode);
-    form.addEventListener("input", () => App.jobs().slice(0, 6).forEach((job) => App.readAhead(job.citation, $("#as-at").value)));
+    form.addEventListener("input", () => (App.isList() ? readFootnotes($("#list").value).slice(0, 6).map((note) => note.raw) : [$("#citation").value]).flatMap(splitCitations).forEach((citation) => App.readAhead(citation, $("#as-at").value)));
+    for (const box of [$("#list"), $("#citation")]) box.addEventListener("paste", App.paste);
+    $("#word-file").addEventListener("change", App.openWord);
+    suggestActs({ input: $("#citation"), list: $("#suggestions"), register: App.register, onPick: () => App.readAhead($("#citation").value, $("#as-at").value) });
     $("#desk-filter").addEventListener("change", App.showRecord);
-    $("#export-csv").addEventListener("click", App.exportCsv);
+    $("#export-csv").addEventListener("click", () => App.exportCsv());
     $("#clear-desk").addEventListener("click", App.clear);
     window.addEventListener("hashchange", () => { App.showView(); window.scrollTo(0, 0); });
     window.addEventListener("popstate", App.showView);
@@ -113,13 +114,37 @@ export class App {
     $("#list-fields").hidden = !App.isList();
   }
 
-  /** What the form asks for. In a list, each line is "proposition | citation", and a footnote with several sources is several checks. */
+  /** Keep the italics of pasted text, so that missing ones can be found. */
+  static paste(event) {
+    const text = withItalics(event.clipboardData?.getData("text/html") || "");
+    if (!text) return;
+    event.preventDefault();
+    const box = event.target;
+    box.setRangeText(box.id === "list" ? text : text.replace(/\s+/g, " "), box.selectionStart, box.selectionEnd, "end");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  static async openWord({ target }) {
+    const [file] = target.files;
+    target.value = "";
+    if (!file) return;
+    try {
+      const { readWordFootnotes } = await import("./docx.js");
+      $("#list").value = await readWordFootnotes(await file.arrayBuffer());
+      $("#check-status").textContent = "";
+    } catch (error) {
+      $("#check-status").textContent = error.message;
+      return;
+    }
+    App.submit();
+  }
+
+  /** What the form asks for. A footnote with several sources is several checks. */
   static jobs() {
-    if (!App.isList()) return $("#citation").value.trim() ? [{ claim: $("#claim").value, citation: $("#citation").value }] : [];
-    return $("#list").value.split("\n").flatMap((line) => {
-      const bar = line.lastIndexOf("|");
-      return splitCitations(line.slice(bar + 1)).map((citation) => ({ claim: line.slice(0, Math.max(bar, 0)).trim(), citation }));
-    }).slice(0, 60);
+    if (!App.isList()) return splitCitations($("#citation").value).map((citation) => ({ claim: $("#claim").value, citation }));
+    const { sources, remarks } = resolve(readFootnotes($("#list").value));
+    App.remarks = sources.length > MOST ? [`Only the first ${MOST} of ${sources.length} sources were checked. Check the rest separately.`, ...remarks] : remarks;
+    return sources.slice(0, MOST).map((source) => ({ claim: source.claim, citation: source.raw, source }));
   }
 
   /** Fetch and index a law while the visitor is still typing or pointing at it. A failure shows when they check. */
@@ -159,7 +184,8 @@ export class App {
         }
       }));
       App.shown = [];
-      App.show(reports.map((report) => App.desk.add(report).id), true);
+      App.list = App.isList();
+      App.show(App.desk.add(...reports).map((item) => item.id), true);
       say("");
     } catch (error) {
       console.error(error);
@@ -172,22 +198,23 @@ export class App {
   }
 
   static useSample([, citation, claim]) {
-    App.fill({ claim, citation, asAt: "" });
+    App.fill({ claim: claim || "", citation, asAt: "" }, claim === undefined ? "list" : "one");
     App.submit();
   }
 
   /** Put one check in the form, as it was asked. */
-  static fill({ claim, citation, asAt }) {
-    $('[name="mode"][value="one"]').checked = true;
+  static fill({ claim, citation, asAt }, mode = "one") {
+    $(`[name="mode"][value="${mode}"]`).checked = true;
     App.setMode();
     $("#claim").value = claim;
-    $("#citation").value = citation;
+    $(mode === "list" ? "#list" : "#citation").value = citation;
     $("#as-at").value = asAt;
   }
 
   /** Open a check from the record, with the form showing what was asked. */
   static reopen(id) {
     App.fill(App.desk.find(id).report.input);
+    App.list = false;
     App.show(id, true);
   }
 
@@ -201,22 +228,50 @@ export class App {
     box.hidden = !items.length;
     $("#example").hidden = items.length > 0;
     $(".desk").classList.toggle("alone", items.length > 0);
-    box.replaceChildren(...items.map(App.finding));
+    const open = new Set([...box.querySelectorAll("details[open]")].map((node) => node.dataset.id));
+    const reports = items.map((item) => item.report);
+    const nodes = items.map((item) => (App.list && !App.toSign(item) ? entry(item.report, [App.choices(item.report), App.more(item, open.has(item.id))]) : App.finding(item)));
+    box.replaceChildren(...(App.list && items.length ? [summary(reports, App.remarks, { goTo: (report) => { const node = nodes[reports.indexOf(report)]; node.scrollIntoView({ block: "center" }); node.focus({ preventScroll: true }); }, exportCsv: () => App.exportCsv(items) })] : []), ...nodes);
     if (!move || !items.length) return;
     App.go("check");
     box.focus({ preventScroll: true });
     box.scrollIntoView({ block: "start" });
   }
 
+  /** A source in a list is set out in full when there is a finding on its content. */
+  static toSign({ report: { input, content, verdict } }) { return content.status === "checked" && (input.claim || verdict.code !== "exists"); }
+
+  /** The provision of a source in a list, built when it is opened. */
+  static more(item, open) {
+    if (!item.report.text.length) return null;
+    return el("details", { open, "data-id": item.id, ontoggle: ({ target }) => { if (target.open && target.children.length < 2) target.append(App.exhibit(item.report)); } }, el("summary", {}, "Text of the provision"));
+  }
+
+  /** Acts with a similar name. Choosing one checks that citation instead. */
+  static choices({ suggestions = [], input }) {
+    return suggestions.length > 0 && el("div", { class: "choices" }, "Did you mean:", suggestions.map((citation) => button(citation, () => App.swap(input, citation), { class: "plain law" })));
+  }
+
+  /** Put another citation in the place of the one typed, and check again. */
+  static swap(input, citation) {
+    if (App.isList() && $("#list").value.includes(input.citation)) $("#list").value = $("#list").value.replace(input.citation, () => `${citation}${/[.]$/.test(input.citation) ? "." : ""}`);
+    else App.fill({ ...input, citation });
+    App.submit();
+  }
+
+  static exhibit({ location: place, text }, inLaw = () => []) {
+    return el("figure", {},
+      el("figcaption", {}, el("span", { class: "exhibit" }, "Exhibit"), el("strong", {}, place.trail.at(-1)), el("span", { class: "hint" }, place.trail.slice(0, -1).join(" / "))),
+      el("blockquote", { class: "law", tabindex: "0", "aria-label": "Text of the provision" }, text.slice(0, 60).map((line, index) => App.lawLine(line, inLaw(line, index))), text.length > 60 && el("p", { class: "hint" }, `First 60 of ${text.length} paragraphs.`)));
+  }
+
   /** One result, set out like a page of a brief: proposition, footnote, exhibit, notes in the margin, signature. */
   static finding(item) {
-    const { input, verdict, location: place, source, text, elsewhere, links, notices, omitted, marks, form, checkedAt } = item.report;
-    const number = item.id.slice(1);
-    const link = (url, label) => url && el("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, label);
+    const { input, verdict, location: place, source, text, elsewhere, links, notices, omitted, marks, form, checkedAt, category, content, repeats } = item.report;
+    const number = (App.list && item.report.footnote) || item.id.slice(1);
     // What differs goes in the margin. The line above it says what the finding means.
     const elsewhereTopic = verdict.basis === "different topic";
     const [first, ...others] = (verdict.code === "inferred" && input.claim) || elsewhereTopic ? [verdict.meaning, ...verdict.reasons] : verdict.reasons;
-    const similar = others.flatMap((reason) => reason.match(/^Similar titles: (.*)\.$/)?.[1].split("; ") || []);
     // A provision on another topic shares only chance words, and leaves out everything.
     const shared = elsewhereTopic ? marks.filter((mark) => mark.kind === "none") : marks;
     const missed = elsewhereTopic ? [] : omitted;
@@ -231,23 +286,23 @@ export class App {
       });
       return [...pairs, ...rest.filter(({ at }) => at[1] > at[0])];
     };
-    const cite = form.parts ? [el("i", {}, form.parts.italic), form.parts.roman] : input.citation;
+    const cite = () => (form.runs?.length ? [written(form.runs), ending(form.runs)] : [input.citation, "."]);
     const fixes = form.issues.filter((issue) => issue.level === "fix");
     return el("article", { class: "finding sheet", "data-verdict": verdict.code, "aria-label": `${number}: ${verdict.label}` },
       el("header", { class: "line-up" }, el("span", { class: "number" }, `[${number}]`), scale(verdict.code), el("h2", { class: "stamp" }, verdict.label)),
       el("p", { class: "because" }, first),
       el("div", { class: "matter" },
         input.claim && el("p", { class: "law proposition" }, marked(input.claim, inClaim), el("sup", {}, number)),
-        el("p", { class: "law footnote" }, input.claim && el("sup", {}, number), " ", cite, ".", " ", form.parts && button("Copy", App.copy(form.parts), { class: "plain" })),
-        text.length > 0 && el("figure", {},
-          el("figcaption", {}, el("span", { class: "exhibit" }, "Exhibit"), el("strong", {}, place.trail.at(-1)), el("span", { class: "hint" }, place.trail.slice(0, -1).join(" / "))),
-          el("blockquote", { class: "law", tabindex: "0", "aria-label": "Text of the provision" }, text.slice(0, 60).map((line, index) => App.lawLine(line, inLaw(line, index))), text.length > 60 && el("p", { class: "hint" }, `First 60 of ${text.length} paragraphs.`))),
+        el("p", { class: "law footnote" }, input.claim && el("sup", {}, number), " ", cite(), " ", form.runs?.length > 0 && copies(() => [cite()])),
+        App.choices(item.report),
+        text.length > 0 && App.exhibit(item.report, inLaw),
         elsewhere.map((found) => App.closer(found, item.report)),
-        el("p", { class: "hint provenance" }, source?.registerId ? [`Federal Register of Legislation, ${source.registerId}, in force from ${niceDay(source.start)}. `] : source?.kind === "case" ? "Not opened. " : "Federal Register of Legislation. ", `Checked ${new Date(checkedAt).toLocaleString("en-AU", { dateStyle: "long", timeStyle: "short" })}. `,
+        el("p", { class: "hint provenance" }, source?.registerId ? [`Federal Register of Legislation, ${source.registerId}, in force from ${niceDay(source.start)}. `] : content?.status === "checked" ? "Federal Register of Legislation. " : "", `Checked ${new Date(checkedAt).toLocaleString("en-AU", { dateStyle: "long", timeStyle: "short" })}. `,
           [link(place?.officialUrl, "Provision (official text)"), link(source?.url, "Act on the Register"), ...links.map((other) => link(other.url, other.label))].filter(Boolean).map((a) => [a, " "]))),
       el("aside", { "aria-label": "Notes" },
         others.filter((reason) => !/^Similar titles/.test(reason)).map((reason) => noteOf(reason)),
-        similar.length > 0 && el("div", {}, "Similar titles:", similar.map((title) => el("p", { class: "law" }, el("i", {}, title)))),
+        // Records kept from before 2 January 2027 have no kind and no content status.
+        category && el("div", {}, el("p", {}, `${category.label}.`, category.rule && el("span", { class: "hint" }, ` AGLC4 r ${category.rule}`)), el("p", {}, `${content.label}. `, content.status === "format" ? `Content not checked. ${content.why}` : content.status === "checked" && content.why), repeats?.label && el("p", {}, `Refers to ${repeats.label}.`)),
         fixes.length > 0 && el("div", {}, `Entered as: ${input.citation}`, fixes.map((issue) => el("p", {}, issue.message, el("span", { class: "hint" }, ` AGLC4 r ${issue.rule}`)))),
         form.issues.filter((issue) => issue.level !== "fix").map((issue) => noteOf(issue.message, el("span", { class: "hint" }, ` AGLC4 r ${issue.rule}`))),
         notices.map((notice) => noteOf(notice.text))),
@@ -261,23 +316,10 @@ export class App {
     return el("p", { class: `line ${kind}${opening ? " opening" : ""}`, style: `--depth: ${Math.min(Math.max(path.length, kind === "text" ? 1 : 0), 4)}` }, label && el("span", { class: "label" }, label), el("span", {}, marked(text, ranges)));
   }
 
-  static closer({ pin, heading, text, exact }, { input, form }) {
-    const law = (form.corrected || "").replace(/\*/g, "").match(/^.*?\(Cth\)|^(?:Australian |Commonwealth )?Constitution/)?.[0];
+  static closer({ pin, heading, text, exact }, { input, form, repeats }) {
+    const law = (repeats?.stands || form.core || "").replace(/\*/g, "").match(/^.*?\(Cth\)|^(?:Australian |Commonwealth )?Constitution/)?.[0];
     return el("figure", {}, el("figcaption", {}, el("span", { class: "exhibit" }, exact ? "Quotation found at" : "Closer provision"), el("strong", {}, `${pin} ${heading}`)), el("blockquote", { class: "law" }, text),
       law && button(`Check ${pin}`, () => { App.fill({ claim: input.claim, citation: `${law} ${pin}`, asAt: input.asAt }); App.submit(); }));
-  }
-
-  static copy({ italic, roman }) {
-    return async ({ target }) => {
-      const html = el("p", {}, el("i", {}, italic), roman).innerHTML;
-      try {
-        await navigator.clipboard.write([new ClipboardItem(Object.fromEntries([["text/plain", italic + roman], ["text/html", html]].map(([type, body]) => [type, new Blob([body], { type })])))]);
-        target.textContent = "Copied";
-      } catch {
-        target.textContent = "Blocked by the browser";
-      }
-      setTimeout(() => { target.textContent = "Copy"; }, 2500);
-    };
   }
 
   // A person's decision
@@ -340,8 +382,8 @@ export class App {
     if (sure) { App.desk.remove(); App.register.tidy(true).catch(() => {}); } else setTimeout(() => { target.textContent = "Clear"; }, 4000);
   }
 
-  static exportCsv() {
-    const url = URL.createObjectURL(new Blob([App.desk.toCsv()], { type: "text/csv;charset=utf-8" }));
+  static exportCsv(items) {
+    const url = URL.createObjectURL(new Blob([App.desk.toCsv(items)], { type: "text/csv;charset=utf-8" }));
     el("a", { href: url, download: "citecheck-record.csv" }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { API } from "../js/frl.js";
-import { setUp } from "./helpers.mjs";
+import { newDesk, setUp } from "./helpers.mjs";
 
 test("an Act that is not on the Register", async () => {
   const report = await setUp().check("Privacy Protection Act 1997 (Cth) s 12");
@@ -112,4 +112,33 @@ test("a law that never existed is settled by quick questions only", async () => 
   const report = await site.check("Privacy Protection Act 1997 (Cth) s 12", "");
   assert.equal(report.verdict.code, "no_basis");
   assert.equal(site.fake.log.filter((address) => /\/versions\?/.test(address)).length, 0);
+});
+
+test("each kind of source says what was checked: content, form only, or nothing", async () => {
+  const { desk } = newDesk();
+  const check = (citation, claim = "") => desk.checker.check({ citation, claim });
+  const want = {
+    "Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)": ["act", "checked"], "Mabo v Queensland (No 2) (1992) 175 CLR 1": ["reported", "format"], "Comcare v Banerji [2019] HCA 23": ["unreported", "format"],
+    "Retail Leases Act 2003 (Vic) s 52": ["stateAct", "format"], "Uniform Civil Procedure Rules 2005 (NSW) r 42.1": ["delegated", "format"], "Privacy Amendment Bill 2024 (Cth) cl 4": ["bill", "format"],
+    "Jane Citizen, ‘Costs’ (2015) 38(2) Sydney Law Review 467": ["journal", "format"], "Jane Citizen, Contract Law (Federation Press, 2014) 45": ["book", "format"], "Equality Act 2010 (UK) s 4": ["foreignLaw", "format"],
+    "Paris Agreement, opened for signature 22 April 2016, [2016] ATS 24 (entered into force 4 November 2016)": ["treaty", "format"], "Notes from the seminar": ["unclassified", "cannot"], "Ibid 45": ["ibid", "cannot"],
+  };
+  for (const [citation, [kind, status]] of Object.entries(want)) {
+    const report = await check(citation);
+    assert.deepEqual([report.category.id, report.content.status], [kind, status], citation);
+    assert.ok(report.content.why, citation);
+    // What was not opened is never given a finding on its content.
+    if (status === "format") assert.equal(report.verdict.label, "No finding: format only", citation);
+    if (status !== "checked") assert.equal((await check(citation, "Anything at all is true here.")).verdict.code, "unverifiable", citation);
+  }
+  assert.match((await check("Notes from the seminar")).verdict.reasons[1], /^Closest form, book: Author, Title/);
+});
+
+test("a misspelt Act is not checked in place of the right one: the right one is offered", async () => {
+  const { desk } = newDesk();
+  const report = await desk.checker.check({ citation: "Privcy Act 1988 (Cth) s 6(1)", claim: "" });
+  assert.equal(report.verdict.code, "no_basis");
+  assert.equal(report.source, null);
+  assert.equal(report.suggestions[0], "Privacy Act 1988 (Cth) s 6(1)");
+  assert.equal((await desk.checker.check({ citation: "CCA s 45", claim: "" })).suggestions[0], "Competition and Consumer Act 2010 (Cth) s 45");
 });

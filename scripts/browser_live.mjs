@@ -88,6 +88,30 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]
   say(three.map((one) => one.finding).join("; ") === "Directly supported; No basis found; No basis found", `${name}: three footnotes → ${three.map((one) => one.finding).join("; ")}`);
   say(three.slice(0, 2).every((one) => one.provision && one.links.length === 2 && one.links.every((link) => /legislation\.gov\.au/.test(link))) && three.every((one) => one.citation), `${name}: text, links to the Register and AGLC4 form shown`);
   await page.locator("#result").screenshot({ path: `${folder}/${name}-three.jpg`, type: "jpeg", quality: 80 });
+  // A list of every main kind of source, with "ibid" and "(n 5)". Only the Commonwealth Act is opened.
+  await page.fill("#list", ["1 Mabo vs Queensland (No 2) (1992) 175 CLR 1, p 42.", "2 Ibid 45.", "3 Privacy Act 1988 (Cth) section 6(1).", "4 Ibid s 13G.", "5 Jane Citizen, \"Costs\" (2014) 35(2) MULR 123, 125.", "6 Retail Leases Act 2003 (Vic) s 52.", "7 Citizen, above n 5, 130.", "8 Citizen (n 40) 131.", "9 Notes from the seminar."].join("\n"));
+  await page.click("#check-button");
+  await finish(page);
+  const entries = await page.locator("#result .entry").evaluateAll((all) => all.map((one) => `${one.querySelector(".number").textContent} ${one.dataset.kind} ${one.dataset.content}: ${one.querySelector(".law").textContent.replace(" Copy", "")}`));
+  for (const one of entries) console.log(`  ${one}`);
+  say(entries.map((one) => one.split(":")[0]).join("; ") === "1 reported format; 2 ibid format; 3 act checked; 4 ibid checked; 5 journal format; 6 stateAct format; 7 again format; 8 again format; 9 unclassified cannot", `${name}: nine footnotes sorted by kind, and content checked for the Commonwealth Act only`);
+  say(entries[0].endsWith("Mabo v Queensland (No 2) (1992) 175 CLR 1, 42.") && entries[6].endsWith("Citizen (n 5) 130.") && entries[4].includes("Melbourne University Law Review"), `${name}: AGLC4 forms corrected`);
+  const total = await page.locator(".summary tfoot tr").innerText();
+  say(total.replace(/\s+/g, " ") === "Total 2 6 1 5", `${name}: count by kind and status: ${total.replace(/\s+/g, " ")}`);
+  await page.locator("#result").screenshot({ path: `${folder}/${name}-footnotes.jpg`, type: "jpeg", quality: 80 });
+  // A misspelt name: offered while typing, never swapped without asking.
+  await page.check('[name="mode"][value="one"]');
+  await page.fill("#claim", "");
+  await page.fill("#citation", "");
+  await page.locator("#citation").pressSequentially("privcy act s 6(1)");
+  await page.waitForSelector("#suggestions li");
+  const offered = await page.locator("#suggestions li").first().innerText();
+  await page.click("#check-button");
+  await finish(page);
+  const unswapped = await page.locator("#result .stamp").textContent();
+  await page.locator(".choices button").first().click();
+  await finish(page);
+  say(offered === "Privacy Act 1988 (Cth) s 6(1)" && unswapped === "Cannot verify" && /^No finding/.test(await page.locator("#result .stamp").textContent()) && (await page.inputValue("#citation")) === offered, `${name}: “privcy act” → ${unswapped}, offers ${offered}`);
   await page.click('nav [data-view="record"]');
   await page.locator(".open").last().click();
   say(await page.isChecked('[name="mode"][value="one"]') && (await page.inputValue("#citation")).includes("s 18"), `${name}: a check opened from the record fills the form with what was asked`);

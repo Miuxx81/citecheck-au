@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>CiteCheck AU</title>
-  <meta name="description" content="Checks citations of Commonwealth legislation against the Federal Register of Legislation.">
+  <meta name="description" content="Checks the AGLC4 form of any citation, and the content of Commonwealth legislation against the Federal Register of Legislation.">
   <meta name="theme-color" content="#FAF6EE">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="agent-manifest" href="agent-manifest.json">
@@ -30,7 +30,11 @@
   <main>
     <section id="check" aria-labelledby="check-title">
       <h1 id="check-title">CiteCheck AU</h1>
-      <p class="lead">Checks a citation of Commonwealth legislation against the official text. Cases and state or territory law are not checked. No account or AI key needed.</p>
+      <dl class="lead scope">
+        <div><dt>Form</dt><dd>Every kind of source in AGLC4.</dd></div>
+        <div><dt>Content</dt><dd>Commonwealth legislation only, against the official text. Cases, State and Territory law and secondary sources are not opened.</dd></div>
+      </dl>
+      <p class="hint">No account or AI key needed.</p>
       <div class="desk">
         <form id="check-form" class="sheet" novalidate>
           <div class="line-up" role="radiogroup" aria-label="What to check">
@@ -39,14 +43,16 @@
           </div>
           <div id="one-fields">
             <label for="claim">Proposition</label>
-            <textarea id="claim" name="proposition" class="law" rows="3" maxlength="1500" autocomplete="off" placeholder="The statement the citation supports. Leave blank to check only that it exists."></textarea>
+            <textarea id="claim" name="proposition" class="law" rows="3" maxlength="1500" autocomplete="off" placeholder="The statement the citation supports. Leave blank to check only the citation."></textarea>
             <label for="citation">Citation</label>
-            <input id="citation" name="citation" class="law" type="text" maxlength="400" autocomplete="off" spellcheck="false" placeholder="Privacy Act 1988 (Cth) s 26WK(2)">
+            <input id="citation" name="citation" class="law" type="text" maxlength="400" autocomplete="off" spellcheck="false" placeholder="Privacy Act 1988 (Cth) s 26WK(2)" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list">
+            <ul id="suggestions" role="listbox" aria-label="Commonwealth Acts with a similar name" hidden></ul>
           </div>
           <div id="list-fields" hidden>
             <label for="list">Footnotes, one per line</label>
-            <textarea id="list" name="footnotes" class="law" rows="7" maxlength="12000" autocomplete="off" spellcheck="false" placeholder="Privacy Act 1988 (Cth) s 6(1).&#10;Proposition | Privacy Act 1988 (Cth) s 26WK(2)." aria-describedby="list-hint"></textarea>
-            <p id="list-hint" class="hint">To check support, write: proposition | citation</p>
+            <textarea id="list" name="footnotes" class="law" rows="9" maxlength="90000" autocomplete="off" spellcheck="false" placeholder="1 Mabo v Queensland (No 2) (1992) 175 CLR 1, 42.&#10;2 Ibid 45.&#10;3 Privacy Act 1988 (Cth) s 6(1)." aria-describedby="list-hint"></textarea>
+            <p id="list-hint" class="hint">“Ibid” and “(n 5)” are followed to their source. To check support for Commonwealth legislation, write: proposition | citation</p>
+            <p class="line-up"><label class="file">Open a Word file <input id="word-file" type="file" accept=".docx"></label> <span class="hint">Reads its footnotes in this browser. The file is not sent anywhere.</span></p>
           </div>
           <div class="line-up foot">
             <div>
@@ -103,7 +109,7 @@
   </main>
 
   <footer>
-    <p>Commonwealth Acts, regulations and the Constitution only. Compares wording; does not reason about law. Not legal advice. Legislation: <a href="https://www.legislation.gov.au/" rel="noopener">Federal Register of Legislation</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, reformatted.</p>
+    <p>Form: AGLC4. Content: Commonwealth Acts, regulations and the Constitution only. Compares wording; does not reason about law. Not legal advice. Legislation: <a href="https://www.legislation.gov.au/" rel="noopener">Federal Register of Legislation</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, reformatted.</p>
   </footer>
 </body>
 </html>

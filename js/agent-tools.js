@@ -23,9 +23,10 @@ const sourceOf = (report) => (report.source ? {
 /** A report without the parts only the page needs. */
 export function brief(report) {
   return {
+    kindOfSource: report.category.label, checked: `${report.content.label}. ${report.content.why}`,
     verdict: report.verdict.code, meaning: `${report.verdict.label}. ${report.verdict.meaning}`, why: report.verdict.reasons, forThePerson: report.verdict.review, needsPerson: report.verdict.needsReview,
     source: sourceOf(report), notices: report.notices.map((notice) => notice.text), provision: plainText(report.text),
-    closerProvisions: report.elsewhere.map(({ pin, heading, exact, text }) => ({ pin, heading, holdsTheQuotation: exact, text })),
+    didYouMean: report.suggestions, closerProvisions: report.elsewhere.map(({ pin, heading, exact, text }) => ({ pin, heading, holdsTheQuotation: exact, text })),
     aglc4: report.form?.applies ? { corrected: report.form.corrected, italics: "between asterisks", fixes: report.form.issues.filter((issue) => issue.level === "fix").map((issue) => `r ${issue.rule}: ${issue.message}`) } : null,
   };
 }
@@ -35,7 +36,7 @@ export function publicReads(checker) {
   return [
     {
       name: "check_citation",
-      description: "Check one Commonwealth citation against the Federal Register of Legislation without adding it to the desk. Returns the verdict (direct, inferred, no_basis, unverifiable, or exists when there is no claim), the reasons, the provision's text and position, AGLC4 fixes and closer provisions. For a case it checks only the citation's form. Call it before you say anything about whether a citation is real or supports a claim.",
+      description: "Check one citation without adding it to the desk. Its AGLC4 form is checked for any kind of source. Its content is checked for Commonwealth legislation only, against the Federal Register of Legislation. Returns the verdict (direct, inferred, no_basis, unverifiable, or exists when there is no claim), what was checked, the reasons, the provision's text and position, AGLC4 fixes, closer provisions, and Acts with a similar name when the one cited is not found. Call it before you say anything about whether a citation is real or supports a claim.",
       effect: "read",
       inputSchema: object({ citation: CITATION, claim: CLAIM, as_at: AS_AT }, ["citation"]),
       execute: async ({ citation, claim, as_at: asAt }) => brief(await checker.check({ citation, claim, asAt })),

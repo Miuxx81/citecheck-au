@@ -30,7 +30,7 @@ export function documentNumber(path) {
   return match ? Number(match[1]) : 1e6;
 }
 
-function listFiles(view) {
+export function listFiles(view) {
   let end = -1;
   for (let at = view.byteLength - 22; at >= Math.max(0, view.byteLength - 65557); at--) {
     if (view.getUint32(at, true) === END) { end = at; break; }
@@ -54,7 +54,7 @@ function listFiles(view) {
   return files;
 }
 
-async function inflate(view, file) {
+export async function inflate(view, file) {
   if (view.getUint32(file.offset, true) !== LOCAL) throw new Error("The Register's file is damaged.");
   const start = file.offset + 30 + view.getUint16(file.offset + 26, true) + view.getUint16(file.offset + 28, true);
   const bytes = new Uint8Array(view.buffer, view.byteOffset + start, file.size);

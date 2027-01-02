@@ -34,15 +34,15 @@ export class Desk {
 
   find(id) { return this.items.find((item) => item.id === id) || null; }
 
-  async check(input) { return this.add(await this.checker.check(input)); }
+  async check(input) { return this.add(await this.checker.check(input))[0]; }
 
-  /** Put a report on the record, newest first. */
-  add(report) {
-    this.last = Math.max(this.last, ...this.items.map((item) => Number(item.id.slice(1)) || 0)) + 1;
-    const item = { id: `C${this.last}`, report, readings: [], decision: null };
-    this.items.unshift(item);
+  /** Put reports on the record, newest first. */
+  add(...reports) {
+    this.last = Math.max(this.last, ...this.items.map((item) => Number(item.id.slice(1)) || 0));
+    const added = reports.map((report) => ({ id: `C${this.last += 1}`, report, readings: [], decision: null }));
+    this.items.unshift(...[...added].reverse());
     this.changed();
-    return item;
+    return added;
   }
 
   /** Remove one check, or all of them. */
@@ -97,11 +97,13 @@ export class Desk {
     return { total: this.items.length, waiting: this.items.filter((item) => this.needsReview(item)).length, decided: this.items.filter((item) => item.decision).length };
   }
 
-  rows() {
-    return this.items.map((item) => {
-      const { report: { input, form, verdict, location, source, links, notices, checkedAt }, readings, decision } = item;
+  rows(items = this.items) {
+    return items.map((item) => {
+      const { report: { input, form, verdict, location, source, links, notices, checkedAt, footnote, category, content, repeats }, readings, decision } = item;
       return {
-        Check: item.id, Proposition: input.claim, Citation: input.citation, "AGLC4 form (add italics)": (form.corrected || "").replace(/\*/g, ""),
+        Check: item.id, Footnote: footnote || "", Proposition: input.claim, Citation: input.citation, Kind: category?.label || "", "AGLC4 form (italics between asterisks)": form.corrected || "",
+        "Form changes": form.issues.filter((issue) => issue.level === "fix").map((issue) => `r ${issue.rule}: ${issue.message}`).join(" "),
+        "Refers to": repeats ? repeats.label || repeats.broken : "", Content: content ? `${content.label}. ${content.why}` : "",
         Finding: verdict.label, Reasons: verdict.reasons.join(" "), Position: location?.label || "",
         Source: source?.registerId ? `${source.name}, compilation ${source.compilation}, in force from ${source.start} (${source.registerId}). Federal Register of Legislation, CC BY 4.0.` : source?.name || "",
         Link: location?.officialUrl || source?.url || links[0]?.url || "", Notices: notices.map((notice) => notice.text).join(" "),
@@ -112,8 +114,8 @@ export class Desk {
     });
   }
 
-  toCsv() {
-    const rows = this.rows();
+  toCsv(items) {
+    const rows = this.rows(items);
     // A leading = + - @ would run as a formula in a spreadsheet.
     const line = (cells) => `${cells.map((value) => `"${String(value).replace(/^([=+\-@\t])/, "'$1").replace(/"/g, '""')}"`).join(",")}\r\n`;
     return `\ufeff${[Object.keys(rows[0] || {}), ...rows.map(Object.values)].map(line).join("")}`;

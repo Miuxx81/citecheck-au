@@ -1,7 +1,11 @@
-// Reads an Australian legal citation into parts. What it cannot read comes back as "unknown".
+// Reads a citation into parts. classify.js says what kind of source it is. Legislation and cases
+// are taken apart here; forms.js reads the other kinds as it writes them.
+import { CODES, COUNTRIES, COURTS, SERIES, US_SERIES } from "../data/aglc.js";
+import { classify } from "./classify.js";
+
 const JURISDICTIONS = { Cth: "cth|commonwealth|c'th|clth|cwlth|federal", ACT: "act", NSW: "nsw|new south wales", NT: "nt|northern territory", Qld: "qld|queensland|q'ld", SA: "sa|south australia", Tas: "tas|tasmania", Vic: "vic|victoria", WA: "wa|western australia" };
 // AGLC4 r 3.1.4: one, many, then how people write them.
-const UNITS = ["s ss section sections sec secs §", "sub-s sub-ss subsection subsections sub-section sub-sections subs", "sub-div sub-divs subdivision subdivisions sub-division subdiv", "div divs division divisions", "pt pts part parts", "ch chs chapter chapters", "sch schs schedule schedules sched", "cl cls clause clauses", "reg regs regulation regulations", "r rr rule rules", "art arts article articles", "item items"].map((line) => line.split(" "));
+const UNITS = ["s ss section sections sec secs §", "sub-s sub-ss subsection subsections sub-section sub-sections subs", "sub-div sub-divs subdivision subdivisions sub-division subdiv", "div divs division divisions", "pt pts part parts", "ch chs chapter chapters", "sch schs schedule schedules sched", "cl cls clause clauses", "reg regs regulation regulations", "r rr rule rules", "art arts article articles", "item items", "app apps appendix appendices", "para paras paragraph paragraphs", "ord ords", "sub-cl sub-cls subclause subclauses sub-clause sub-clauses", "sub-reg sub-regs subregulation subregulations", "sub-r sub-rr subrule subrules"].map((line) => line.split(" "));
 const CONTAINERS = ["sch", "ch", "pt", "div", "sub-div"];
 export const singular = (unit) => UNITS.find(([, many]) => many === unit)?.[0] || unit;
 export const plural = (unit) => UNITS.find(([one]) => one === unit)?.[1] || unit;
@@ -10,37 +14,88 @@ const UNIT = Object.keys(UNIT_OF).sort((a, b) => b.length - a.length).join("|").
 const NUMBER = "(?:\\d+[A-Z]{0,8}(?:\\.\\d+[A-Z]{0,3})*|[IVXLC]+[A-Z]{0,3}|[A-Z])";
 const SUBS = "(?:\\s?\\([0-9]{1,3}[A-Z]{0,3}\\)|\\s?\\([a-zA-Z]{1,5}\\))";
 const TOKEN = new RegExp(`^(?:[,;]\\s*)?(?:(and|&|or)\\s+)?(?:at\\s+)?(?:(${UNIT})(\\.?)(\\s*))?(${NUMBER})?((?:${SUBS})*)(?:\\s*([–—-]|to)\\s*(${NUMBER})?((?:${SUBS})*))?(?=$|[\\s,;])`, "i");
-const TURNED = new RegExp(`^((?:${UNIT})\\.?\\s*${NUMBER}.*?)\\s+(?:of|in|under)\\s+(?:the\\s+)?(.*(?:Act|Regulations?|Rules?|Code|Constitution)\\b.*)$`, "i");
+const TURNED = new RegExp(`^((?:${UNIT})(?:\\.?\\s+|\\.|(?=\\d))${NUMBER}(?![a-z]{2}).*?)\\s+(?:of|in|under)\\s+(?:the\\s+)?(.*(?:Act|Regulations?|Rules?|Code|Constitution)\\b.*)$`, "i");
 const INSTRUMENT = /\b(Acts?|Regulations?|Rules?|Code|Ordinance|Determination|Order|Standards?|Instrument|Principles|Bill|By-?laws?|Declaration|Notice)\b/i;
 
-// The folder in AustLII's addresses, and the first year the court gave its own neutral citations (r 2.3.1).
-export const COURTS = Object.fromEntries("HCA cth 1998,HCASL cth 2008,FCA cth 1999,FCAFC cth 2002,FamCA cth 1998,FamCAFC cth 2008,ACTSC act 1998,ACTCA act 2002,NSWSC nsw 1999,NSWCA nsw 1999,NSWCCA nsw 1999,NTSC nt 1999,NTCA nt 2000,NTCCA nt 2000,QSC qld 1998,QCA qld 1998,SASC sa 1999,SASCFC sa 2010,SASCA sa,TASSC tas 1999,TASCCA tas 2010,TASFC tas 2010,VSC vic 1998,VSCA vic 1998,WASC wa 1999,WASCA wa 1999,AATA cth,ARTA cth,NSWLEC nsw".split(",").map((line) => { const [code, path, from] = line.split(" "); return [code, { path, from: Number(from) || null }]; }));
-// byVolume: numbered by volume, so the year takes round brackets (r 2.2.1).
-const report = (names, byVolume, authorised) => names.split(",").map((name) => [name, { byVolume, authorised }]);
-export const SERIES = Object.fromEntries([...report("CLR,FCR", true, true), ...report("NSWLR,VR,Qd R,SASR,WAR", false, true), ...report("ALR,ALJR,FLR,ACSR,IPR,A Crim R", true, false)]);
+const bare = (text) => text.toLowerCase().replace(/[.\s'’]/g, "");
+const REPORTS = new Map(Object.entries(SERIES).flatMap(([code, { name }]) => [[bare(code), code], [bare(name), code]]));
+const COURT_CODES = new Map(Object.keys(COURTS).map((code) => [bare(code), code]));
+const loose = (codes) => codes.sort((a, b) => b.length - a.length).map((code) => code.replace(/[()]/g, "\\$&").replace(/ /g, "\\.?\\s?").replace(/([A-Z])(?=[A-Z])/g, "$1\\.?")).join("|");
+const PARALLEL = new RegExp(`\\s*[;,=]?\\s*(?:[([](?:18|19|20)\\d\\d[)\\]]\\s*(?:\\d{1,3}\\s+)?|\\d{1,3}\\s+)(?:${loose([...Object.keys(SERIES), ...Object.keys(COURTS)])})\\.?\\s+\\d{1,5}(?![\\d])`, "g");
+const US = new RegExp(`^(.+?)(,?)\\s+(\\d+)\\s+(${loose([...US_SERIES])})\\.?\\s+(\\d+)(?:,\\s*([\\d–-]+))?\\s*\\(([^()]*?)\\s*((?:17|18|19|20)\\d\\d)\\)\\s*(.*)$`);
 
-/** AGLC separates the sources in one footnote with semicolons. */
-export const splitCitations = (text) => text.split(";").map((part) => part.trim()).filter(Boolean);
+const LATE_YEAR = new RegExp(`^(.+?),?\\s+(\\d{1,3})\\s+(${loose(Object.keys(SERIES))})\\.?\\s+(\\d+(?:,\\s*[\\d–-]+)?)\\s*\\(((?:18|19|20)\\d\\d)\\)(.*)$`);
 
-export function parseCitation(input) {
+/** AGLC separates the sources in one footnote with semicolons, and a new signal starts a sentence (r 1.1.3). */
+export function splitCitations(text) {
+  const masked = String(text).replace(/‘[^‘’]*(?:’\w[^‘’]*)*’|“[^”]*”|\([^()]*\)|<[^>]*>/g, (all) => all.replace(/;/g, "\u0001"));
+  const parts = masked.split(/;|(?<=\w[\])’”>]*)\.\s+(?=(?:See|But see|Cf)\b)/).map((part) => part.replace(/\u0001/g, ";").trim()).filter(Boolean);
+  // "(1992) 175 CLR 1; [1992] HCA 23" is one case cited twice, not two sources.
+  return parts.reduce((all, part) => (all.length && /^[([](?:18|19|20)\d\d[)\]]\s*(?:\d+\s+)?[A-Z]/.test(part) && /[([](?:18|19|20)\d\d[)\]]\s*(?:\d+\s+)?[A-Z]/.test(all.at(-1)) ? [...all.slice(0, -1), `${all.at(-1)}; ${part}`] : [...all, part]), []);
+}
+
+const SIGNAL = /^(See,?\s+for example,?|See,?\s+e\.?g\.?,?|See also|See especially|See generally|But see|But cf\.?|See|Cf\.?|Contra|Compare|Accord|E\.?g\.?,)\s+(?=\S)/i;
+const CLAUSE = /\s*\(((?:my |own )?emphasis(?: [^()]*)?|(?:citations?|footnotes?) omitted)\)$/i;
+const SHORT = /\s*\(\s*((?:here(?:in)?after|referred to as)\s*,?\s*)?([‘'“"]?)\*?([^()]{2,80}?)\*?[’'”"]?\s*\)$/i;
+
+/** Take off what stands around a source: the footnote's number, a signal, a short title. */
+export function unwrap(input) {
   const italics = [];
   const raw = String(input ?? "").replace(/\s+/g, " ").trim();
-  let text = raw.replace(/<(i|em)>(.*?)<\/\1>|\*([^*]+)\*|_([^_]+)_/gi, (_all, _tag, html, star, under) => { const words = html ?? star ?? under; italics.push(words.trim()); return words; }).trim()
-    .replace(/^\d{1,4}\.?\s+(?=[A-Z‘'“"])/, "").replace(/^(See,? (?:eg|also|especially|generally),?|See|Cf|But see|Contra)\s+/i, "").replace(/\.$/, "");
-  // A short title introduced in brackets: ('Privacy Act').
-  const short = text.match(/\s*\(\s*[‘'“"][^’'”"]+[’'”"]\s*\)\s*$/);
-  if (short && !/definition of/i.test(short[0])) text = text.slice(0, short.index);
-  const base = { raw, italics };
-  if (!text) return { ...base, type: "empty" };
+  let text = raw.replace(/<(i|em)>(.*?)<\/\1>|\*([^*]+)\*|(?<![\w/])_([^_]+)_(?![\w/])/gi, (_all, _tag, html, star, under) => { const words = html ?? star ?? under; italics.push(words.trim()); return words; }).trim()
+    .replace(/^[\u00b9\u00b2\u00b3\u2070-\u2079]+\s*/, "").replace(/^\[?\d{1,4}[\].)]?\s+(?=[A-Z‘'“"]|ibid|https?:)(?!(?:USC|US|UNTS|LNTS|CLR|CFR|Stat|F|S Ct)\b)/, "");
+  const signal = text.match(SIGNAL)?.[1] || "";
+  text = text.slice(text.match(SIGNAL)?.[0].length || 0).replace(/\s*\.$/, "");
+  let short = null;
+  let clause = "";
+  // A short title stands last, after any "(emphasis added)".
+  for (let i = 0; i < 2; i += 1) {
+    const added = text.match(CLAUSE);
+    if (added) { clause = added[1]; text = text.slice(0, added.index); continue; }
+    const titled = text.match(SHORT);
+    if (!short && titled && (titled[1] || titled[2])) { short = { title: titled[3].trim(), lead: titled[1], mark: titled[2] }; text = text.slice(0, titled.index); }
+  }
+  return { raw, italics, signal, clause, short, text: text.replace(/\s*\.$/, "").trim() };
+}
+
+const HISTORY = /,?\s*\(?\b(as (?:amended|repealed|inserted|enacted|at)\b.*|(?:later )?amended by\b.*|(?:amending|repealing|inserting|repealed by|inserted by)\b.*)$/i;
+const STATES = ["ACT", "NSW", "NT", "Qld", "SA", "Tas", "Vic", "WA"];
+
+/**
+ * :param italicsShown: True when the text around this citation shows italics, so that missing ones count.
+ * :return: {type, category, text, signal, short, clause, ...}. type is "legislation", "case",
+ *   "other", "unknown" or "empty".
+ */
+export function parseCitation(input, { italicsShown = false } = {}) {
+  const base = unwrap(input);
+  let { text } = base;
+  base.italicsShown = italicsShown || base.italics.length > 0;
+  if (!text) return { ...base, type: "empty", category: "unclassified" };
+  // "Rogers v Whitaker, 175 CLR 479 (1992)".
+  const late = text.match(LATE_YEAR);
+  if (late) { text = `${late[1]} (${late[5]}) ${late[2]} ${late[3]} ${late[4]}${late[6]}`; base.yearLast = true; }
   // "Section 6(1) of the Privacy Act 1988 (Cth)".
   const turned = text.match(TURNED);
   if (turned) { text = `${turned[2]} ${turned[1]}`; base.pinpointFirst = true; }
-  const found = readConstitution(text) || readCase(text) || readLegislation(text) || { type: "unknown" };
-  return { ...base, ...found };
+  // The Australian Consumer Law is a schedule to an Act, and is cited through it.
+  const code = text.match(/^(?:the\s+)?(Australian Consumer Law|ACL|Criminal Code)\b(?:\s*\(Cth\)|(?=,?\s+(?:ss?|sections?|pt|ch)\b)),?/i);
+  if (code && (code[1] !== "Criminal Code" || /\(Cth\)/.test(code[0]))) { base.code = /^(?:acl|aus)/i.test(code[1]) ? "Australian Consumer Law" : "Criminal Code"; text = `${CODES[base.code]}${text.slice(code[0].length)}`; }
+  const category = classify(text);
+  const law = () => {
+    const history = text.match(HISTORY);
+    const body = history ? text.slice(0, history.index) : text;
+    const found = readConstitution(body) || readLegislation(body);
+    if (!found) return null;
+    const kind = found.constitution ? "constitution" : found.isBill ? "bill" : found.country ? "foreignLaw" : category === "delegated" ? "delegated" : STATES.includes(found.jurisdiction) ? "stateAct" : "act";
+    return { ...found, category: kind, history: history ? (/^,?\s*\(/.test(history[0]) ? history[1].replace(/\)$/, "") : history[1]) : null };
+  };
+  const trial = () => { const found = readCase(text); return found && { ...found, category: found.country ? "foreignCase" : found.form === "reported" ? "reported" : "unreported" }; };
+  const found = { act: law, stateAct: law, delegated: law, bill: law, constitution: law, foreignLaw: law, reported: trial, unreported: trial, foreignCase: trial, unclassified: () => (/[‘“"]/.test(text) ? null : trial() || law()) }[category]?.();
+  return { ...base, text, ...(found || { type: category === "unclassified" ? "unknown" : "other", category }) };
 }
 
 function readConstitution(text) {
-  const match = text.match(/^((?:Australian |Commonwealth )?Constitution|Commonwealth of Australia Constitution Act(?: 1900)?(?: \((?:Cth|Imp)\))?)(?=$|[\s,])\s*(?:\(Cth\)\s*)?(.*)$/);
+  const match = text.match(/^((?:The )?(?:Australian |Commonwealth )?Constitution(?! Act\b)|Commonwealth of Australia Constitution Act(?: 1900)?(?: \((?:Cth|Imp)\))?)(?=$|[\s,])\s*(?:\(Cth\)\s*)?(.*)$/);
   return match && { type: "legislation", constitution: true, title: match[1], year: null, jurisdiction: "Cth", ...readPinpoint(match[2]) };
 }
 
@@ -50,12 +105,16 @@ function readLegislation(text) {
   if (!match || !INSTRUMENT.test(match[1]) || (!match[2] && /\sv\s/.test(match[1]))) return null;
   let rest = (match[3] || "").trim();
   const bracket = rest.match(/^,?\s*\(([^()]{1,30})\)\s*/);
-  const jurisdiction = bracket ? toJurisdiction(bracket[1]) : null;
-  if (jurisdiction) rest = rest.slice(bracket[0].length);
+  const country = bracket ? toCountry(bracket[1]) : null;
+  // "Evidence Act 1995 NSW s 138".
+  const loose = bracket || !match[2] ? null : rest.match(/^(NSW|Vic|VIC|Qld|QLD|SA|WA|Tas|TAS|ACT|NT|Cth|CTH)\b(?=$|[\s,])\s*/);
+  if (loose) rest = rest.slice(loose[0].length);
+  const jurisdiction = bracket ? toJurisdiction(bracket[1]) || country : loose ? toJurisdiction(loose[1]) : null;
+  if (jurisdiction && bracket) rest = rest.slice(bracket[0].length);
   else if (bracket && !match[2]) return null;
   return {
     type: "legislation", constitution: false, title: match[1].trim().replace(/[,(\s]+$/, ""), year: match[2] || null, yearMissing: !match[2],
-    wrappedYear: /\($/.test(match[1].trim()), isBill: /\bBill\b/.test(match[1]), jurisdiction, jurisdictionRaw: jurisdiction && bracket[1], ...readPinpoint(rest),
+    wrappedYear: /\($/.test(match[1].trim()), isBill: /\bBill\b/.test(match[1]), jurisdiction, jurisdictionRaw: jurisdiction && (bracket || loose)[1], looseJurisdiction: Boolean(loose), country: jurisdiction === country ? country : null, ...readPinpoint(rest),
   };
 }
 
@@ -64,21 +123,49 @@ function toJurisdiction(text) {
   return Object.keys(JURISDICTIONS).find((code) => JURISDICTIONS[code].split("|").includes(key)) || null;
 }
 
+const toCountry = (text) => Object.keys(COUNTRIES).find((code) => COUNTRIES[code].includes(text.trim().toLowerCase().replace(/\./g, ""))) || null;
+
+const JUDGE = "(?:CJ|ACJ|J|JJ|AJ|AJJ|JA|JJA|AJA|P|DCJ|SJ|LJ|LJJ|MR|CJ at CL|Lord \\w+|Lady \\w+|Baroness \\w+|Judge \\w+|for the Court|agreeing|dissenting)";
+const JUDGES = new RegExp(`\\s*\\((?![^()]*\\d{4})((?:per\\s+)?[^()]*\\b${JUDGE}\\b\\.?[^()]*)\\)$`);
+const PER = new RegExp(`,?\\s+per\\s+(.+?)(?:\\s+at\\s+([\\d\\[\\]–-]+))?$`, "i");
+
 function readCase(text) {
-  const match = text.match(/^(.+?)[,\s]*([[(])((?:18|19|20)\d\d)[\])]\s*(?:(\d{1,3})\s+)?((?:[A-Z][A-Za-z]*\s?){1,4}?)\s+(\d{1,4})(?![\dA-Za-z])(.*)$/);
-  if (!match || INSTRUMENT.test(match[5])) return null;
-  const [, name, bracket, year, volume, code, number, pinRaw] = match;
-  const series = code.trim();
-  const common = { type: "case", name: name.trim(), bracket, year: Number(year), pinRaw: pinRaw.replace(/;.*$/, "").trim() };
-  if (COURTS[series] && !volume) return { ...common, form: "neutral", court: series, number: Number(number) };
-  if (!SERIES[series] && !/\svs?\.?\s|^ Re\s|^ Ex parte\s|^ In the matter/i.test(` ${name} `)) return null;
-  return { ...common, form: "reported", volume: volume ? Number(volume) : null, series, page: Number(number) };
+  const common = { type: "case" };
+  // "Smith v Jones (1998) 20 WAR 1, affd (1999) 200 CLR 2" (r 2.5).
+  const later = text.match(/,?\s*\b(aff['’]?d|affirmed|affirming|aff['’]?g|rev['’]?d|reversed|reversing|rev['’]?g)\b\.?,?\s*(?:in\s+|by\s+|on appeal\s*)?(.*)$/i);
+  if (later) { common.later = { word: later[1], rest: later[2], cite: parseCitation(later[2]) }; text = text.slice(0, later.index); }
+  const judges = text.match(JUDGES);
+  const per = judges ? null : text.match(PER);
+  if (judges) { common.judges = judges[1]; text = text.slice(0, judges.index); } else if (per) { common.judges = `per ${per[1]}`; text = `${text.slice(0, per.index)}${per[2] ? `, ${per[2]}` : ""}`; }
+  const american = text.match(US);
+  if (american) {
+    const [, name, comma, volume, series, page, pin, court, year, rest] = american;
+    return { ...common, form: "us", country: "US", name, comma, volume, series, page, pin, court, year, rest };
+  }
+  const match = text.match(/^(?:(.+?)[,\s]*)??([[(])((?:1[67]|18|19|20)\d\d)[\])](,?)\s*(?:(\d{1,3})\s+)?([A-Za-z][A-Za-z.'’&]*(?:\s[A-Za-z][A-Za-z.'’&]*){0,5}?(?:\s?\((?:NSW|R)\))?)\s+(\d{1,5})(?![\dA-Za-z])\s*(.*)$/);
+  if (match && !INSTRUMENT.test(match[6])) {
+    const [, name = "", bracket, year, comma, volume, code, number, tail] = match;
+    const court = COURT_CODES.get(bare(code));
+    const series = REPORTS.get(bare(code));
+    const looksNeutral = !volume && bracket === "[" && /^[A-Z][A-Za-z]*[A-Z]{2,}[A-Za-z0-9]*$/.test(code);
+    const pinRaw = tail.replace(PARALLEL, "");
+    Object.assign(common, { name: name.trim(), nameComma: Boolean(name) && /^,/.test(text.slice(text.indexOf(name) + name.length)), bracket, year: Number(year), comma, typed: code, parallel: pinRaw !== tail, pinRaw: pinRaw.trim() });
+    if (court && !volume) return { ...common, form: "neutral", court, number: Number(number), country: COURTS[court].country };
+    if (series || volume || !looksNeutral) {
+      if (!series && !/\svs?\.?\s|^ Re\s|^ In re\s|^ Ex parte\s|^ In the matter/i.test(` ${name} `)) return null;
+      return { ...common, form: "reported", volume: volume ? Number(volume) : null, series: series || code, page: Number(number), country: SERIES[series]?.country || null };
+    }
+    return { ...common, form: "neutral", court: code, number: Number(number), country: null };
+  }
+  // "Ross v Chambers (Supreme Court of the Northern Territory, Kriewaldt J, 5 April 1956) 77" (r 2.3.2).
+  const court = text.match(/^(.+?)(,?)\s*\(([^()]*\b(?:Court|Tribunal|Commission)\b[^()]*)\)\s*(.*)$/i);
+  return court && { ...common, form: "court", name: court[1].trim(), comma: court[2], details: court[3], pinRaw: court[4] };
 }
 
 const toSubs = (text) => [...String(text || "").matchAll(/\(([0-9A-Za-z]+)\)/g)].map((match) => match[1]);
 
 /** Read "s 6(1)(a)", "ss 5–7", "sch 2 s 18", "pt IIIC div 2", "s 6(1) (definition of 'x')". */
-function readPinpoint(input) {
+export function readPinpoint(input) {
   const pinRaw = input.trim();
   let rest = pinRaw.replace(/^,\s*/, "");
   let definition = null;
@@ -101,8 +188,9 @@ function readPinpoint(input) {
     let number = numberRaw?.toUpperCase() || null;
     let subs = toSubs(subsRaw);
     let to = toNumber || toRaw ? { number: toNumber?.toUpperCase() || null, subs: toSubs(toRaw) } : null;
-    // "s 6-5" is one section number in Acts such as the ITAA 1997; "ss 5-7" is a span.
-    if (dash === "-" && to?.number && unit === one && number) {
+    // "s 6-5" is one section number in Acts such as the ITAA 1997; "ss 5-7" and "s 5B-5D" are spans.
+    const letters = /^(\d+)[A-Z]+$/;
+    if (dash === "-" && to?.number && unit === one && number && !(letters.test(number) && letters.test(to.number) && number.match(letters)[1] === to.number.match(letters)[1])) {
       number = `${number}-${to.number}`;
       if (to.subs.length) subs = to.subs;
       to = null;
@@ -142,3 +230,23 @@ export function formatPin({ unit, number, subs, to, within, container }) {
   const lead = CONTAINERS.filter((key) => within?.[key] && key !== unit && (key === "sch" || container)).map((key) => `${key} ${within[key]} `).join("");
   return `${lead}${to ? plural(unit) : unit} ${number}${inBrackets(subs)}${to ? `–${to.number || ""}${inBrackets(to.subs)}` : ""}`;
 }
+
+const PIN_STARTS = new RegExp(`[,\\s]+(?:(?:${UNIT})\\.?\\s*(?:\\d|[IVX]+\\b)|\\((?:Cth|Commonwealth)\\)).*$`, "i");
+/**
+ * The name of a Commonwealth law in what is typed so far, and what follows it, or null when the
+ * text is something else: a case, a title in quotation marks, another jurisdiction's law.
+ */
+export function nameTyped(text) {
+  const plain = text.replace(/[*_]/g, "").replace(SIGNAL, "").trim();
+  if (/\sv\.?\s|[‘’“”"<>]|https?:|^ibid|\(\s*n\s*\d/i.test(plain) || /[([](?:18|19|20)\d\d[)\]]/.test(plain)) return null;
+  const other = plain.match(/\(([^()]{2,24})\)/g)?.some((one) => { const inside = one.slice(1, -1); return (toJurisdiction(inside) || "Cth") !== "Cth" || toCountry(inside); });
+  if (other || /\b(?:18|19|20)\d\d\s+(?:NSW|Vic|Qld|SA|WA|Tas|ACT|NT)\b/.test(plain)) return null;
+  if (/^(?:the )?(?:australian |commonwealth )?constitution\b/i.test(plain)) return null;
+  const first = plain.match(/^((?:ss?|sections?)\.?\s*\d\S*)\s+(?:of\s+)?(?:the\s+)?(.+)$/i);
+  if (first) return nameTyped(`${first[2]} ${first[1]}`);
+  const pin = plain.match(PIN_STARTS);
+  return { name: (pin ? plain.slice(0, pin.index) : plain).replace(/[,\s]+$/, "").replace(/^the\s+/i, ""), rest: pin ? pin[0].replace(/^[,\s]+/, "").replace(/^\((?:Cth|Commonwealth)\),?\s*/i, "") : "" };
+}
+
+/** A suggested Act as a citation. The Australian Consumer Law is schedule 2 of its Act. */
+export const suggested = (name, { name: typed, rest }) => `${name} (Cth)${/^(?:acl|australian consumer law)\b/i.test(typed) && CODES["Australian Consumer Law"].startsWith(name) && !/^sch/i.test(rest) ? " sch 2" : ""}${rest ? ` ${rest}` : ""}`;

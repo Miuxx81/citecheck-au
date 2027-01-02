@@ -1,7 +1,8 @@
 // Runs one check: read the citation, find the law on the Register, find the pinpoint,
 // compare the proposition, and check the citation's form.
 import { austliiLink, checkForm } from "./aglc.js";
-import { formatPin, parseCitation } from "./citation.js";
+import { formatPin, nameTyped, parseCitation, suggested } from "./citation.js";
+import { CATEGORIES, nearest } from "./classify.js";
 import { RegisterUnavailable, SITE, localDay } from "./frl.js";
 import { wordsOf } from "./quote-guard.js";
 import { locate, nameProvisions, wordFor } from "./statute.js";
@@ -13,8 +14,15 @@ const MEANING = {
   "pinpoint not found": "The law exists. The pinpoint does not.",
   "quotation missing": "The provision exists. The quotation is not in it.",
   "different topic": "The provision exists. It concerns another matter.",
-  "case law": "Cases are not checked.",
-  "state or territory law": "State and territory legislation is not checked.",
+  "case law": "This site does not open cases.",
+  "state or territory law": "This site does not open State or Territory legislation.",
+  "foreign law": "This site does not open foreign legislation.",
+  "Bill": "This site does not open Bills.",
+  "other source": "This site does not open this kind of source.",
+  "repeat reference": "This site does not open the source it refers to.",
+  "own text": "It points to the writer’s own text.",
+  "not classified": "Kind of source not recognised.",
+  "broken reference": "This reference does not lead to a source.",
   "source unavailable": "The Register did not answer.",
 };
 // Under "Inferred", say first what was found. Never say that the proposition is right: most wrong
@@ -29,7 +37,8 @@ const INFERRED = {
   "too broad": "The citation exists and your wording matches. Narrow the pinpoint.",
   "no pinpoint": "The Act exists. Add a pinpoint to the provision you rely on.",
 };
-const FORMAT = "Format: Privacy Act 1988 (Cth) s 6(1), or Mabo v Queensland (No 2) (1992) 175 CLR 1.";
+// Where the form is checked and the content is not.
+const FORM_ONLY = new Set(["case law", "state or territory law", "foreign law", "Bill", "other source", "repeat reference", "own text"]);
 const niceDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** A reason to stop before the text is compared. */
@@ -45,14 +54,22 @@ export class Checker {
   }
 
   /**
-   * :param input: {citation, claim, asAt}. asAt is a YYYY-MM-DD date, or empty for the latest.
+   * :param input: {citation, claim, asAt, source}. asAt is a YYYY-MM-DD date, or empty for the
+   *   latest. source comes from footnotes.js, when the citation is one of a list: its form, and
+   *   for "ibid" or "(n 5)" the citation it stands for.
    * :return: A promise of the report. A source it cannot read is "unverifiable", never an error.
    */
-  async check({ citation, claim, asAt }) {
-    const cite = parseCitation(citation);
+  async check({ citation, claim, asAt, source }) {
+    const typed = source?.cite || parseCitation(citation);
+    // On its own, "ibid" has nothing to refer to.
+    if (!source && /^(?:ibid|again)$/.test(typed.category)) source = { cite: typed, form: { applies: false, issues: [] }, link: { broken: "This refers to another footnote. Check the footnotes together, under “Several footnotes”." } };
+    const cite = source?.link?.expanded ? parseCitation(source.link.expanded) : typed;
+    const [label, rule, pattern] = CATEGORIES[typed.category];
     const report = {
       input: { citation: String(citation || "").trim(), claim: String(claim || "").trim(), asAt: asAt || "" },
-      kind: cite.type, checkedAt: this.now().toISOString(), source: null, location: null, text: [], notices: [], elsewhere: [], links: [], omitted: [], marks: [],
+      kind: cite.type, checkedAt: this.now().toISOString(), source: null, location: null, text: [], notices: [], elsewhere: [], suggestions: [], links: [], omitted: [], marks: [],
+      footnote: source?.number ?? null, category: { id: typed.category, label, rule, pattern },
+      repeats: source?.link ? { to: source.link.to ?? null, label: source.link.label || null, broken: source.link.broken || null, stands: source.link.expanded || null } : null,
     };
     const note = (text, review = false) => report.notices.push({ text, review });
     let result;
@@ -64,12 +81,17 @@ export class Checker {
       else throw error;
     }
     const { code, basis, reasons, review } = result;
-    report.form = checkForm(cite, report.source?.status === "found" ? { name: cite.constitution ? null : report.renamed ? `${cite.title} ${cite.year}` : report.source.name } : null);
+    const known = report.source?.status === "found" ? { name: cite.constitution ? null : report.renamed ? `${cite.title} ${cite.year}` : report.source.name } : null;
+    report.form = source?.link || (source && !known) ? { ...source.form } : checkForm(typed, known);
+    if (source && !source.link && known) report.form.issues.push(...source.form.issues.filter((issue) => issue.rule.startsWith("1.") && !report.form.issues.some((one) => one.message === issue.message)));
     const flags = report.notices.filter((notice) => notice.review).map((notice) => notice.text);
     const meaning = (code === "inferred" && INFERRED[basis]) || MEANING[basis] || (code === "no_basis" && report.text.length ? "The provision exists. It does not say this." : VERDICTS[code]?.meaning);
     report.verdict = code
       ? { ...VERDICTS[code], meaning, basis, reasons, review: [...review, ...flags], needsReview: code !== "direct" || review.length + flags.length > 0 }
-      : { code: "exists", label: "No finding: citation exists", meaning: "No proposition was given.", basis, reasons, review: flags, needsReview: flags.length > 0 };
+      : { code: "exists", label: FORM_ONLY.has(basis) ? "No finding: format only" : "No finding: citation exists", meaning: FORM_ONLY.has(basis) ? `Content not checked. ${MEANING[basis]}` : "No proposition was given.", basis, reasons, review: flags, needsReview: flags.length > 0 };
+    report.content = FORM_ONLY.has(basis) ? { status: "format", label: "Format only", why: MEANING[basis] }
+      : code === "unverifiable" ? { status: "cannot", label: "Cannot verify", why: reasons[0] }
+        : { status: "checked", label: "Content checked", why: "Compared with the Federal Register of Legislation." };
     this.read.push(...wordsOf(report));
     return report;
   }
@@ -77,15 +99,25 @@ export class Checker {
   async run(report, cite, note) {
     const { claim, asAt } = report.input;
     if (cite.type === "empty") throw new Stop("unverifiable", "no citation", ["Enter a citation."]);
-    if (cite.type === "unknown") throw new Stop("unverifiable", "not readable", ["Not readable as an Australian citation.", FORMAT], ["Correct the citation and check again."]);
+    // With no proposition there is nothing to find, so a source that is not opened gets no finding.
+    const formOnly = (basis, reasons, review) => { throw new Stop(claim ? "unverifiable" : null, basis, reasons, claim ? review : []); };
+    if (report.repeats?.broken) throw new Stop("unverifiable", "broken reference", [report.repeats.broken], ["Correct the reference and check again."]);
+    if (cite.type === "unknown") {
+      const [label, , pattern] = CATEGORIES[nearest(cite.text)];
+      if (await this.suggest(report, cite.text)) throw new Stop("unverifiable", "not classified", ["Not readable as a citation. Nothing was checked. It may be one of the Acts below."], ["Choose the Act, or correct the citation."]);
+      throw new Stop("unverifiable", "not classified", ["Kind of source not recognised. Nothing was checked.", `Closest form, ${label.toLowerCase()}: ${pattern.replace(/\*/g, "")}.`], ["Correct the citation and check again."]);
+    }
+    if (cite.type === "other") formOnly({ ibid: "repeat reference", again: "repeat reference", within: "own text" }[cite.category] || "other source", ["Only its form was checked, not whether the source exists or what it says."], ["Read the source."]);
     if (cite.type === "case") {
       report.source = { kind: "case", name: cite.name };
-      report.links.push({ label: cite.form === "neutral" ? "AustLII" : "LawCite (AustLII)", url: austliiLink(cite), note: "Link built from the citation. Not opened." });
-      throw new Stop("unverifiable", "case law", ["Cases: citation form only. Existence and content are not checked."], ["Read the case."]);
+      const url = austliiLink(cite);
+      if (url) report.links.push({ label: cite.form === "neutral" ? "AustLII" : "LawCite (AustLII)", url, note: "Link built from the citation. Not opened." });
+      formOnly("case law", ["Only its form was checked, not whether the case exists or what it decided."], ["Read the case."]);
     }
     if (asAt && !/^\d{4}-\d{2}-\d{2}$/.test(asAt)) throw new Stop("unverifiable", "bad date", ["Date format: 2024-06-30."]);
-    if (cite.isBill) throw new Stop("unverifiable", "Bill", ["This is a Bill. The Register holds enacted law only."], ["See the Parliament of Australia website."]);
-    if (cite.jurisdiction && cite.jurisdiction !== "Cth") throw new Stop("unverifiable", "state or territory law", [`${cite.jurisdiction} law. The Register holds Commonwealth law only. Existence not checked.`], ["See that jurisdiction's legislation website."]);
+    if (cite.isBill) formOnly("Bill", ["Only its form was checked. The Register holds enacted law only."], ["See the Parliament of Australia website."]);
+    if (cite.country) formOnly("foreign law", ["Only its form was checked, not whether the law exists or what it says."], ["Read the legislation."]);
+    if (cite.jurisdiction && cite.jurisdiction !== "Cth") formOnly("state or territory law", [`${cite.jurisdiction} law. Only its form was checked, not whether the law exists or what it says.`], ["See that jurisdiction's legislation website."]);
     const act = await this.findLaw(report, cite, note);
     if (cite.pinLeftover && !cite.pins.length) throw new Stop("unverifiable", "pinpoint not readable", [`The law exists. Pinpoint not readable: “${cite.pinLeftover}”.`, "Format: s 6(1)(a), or sch 1 cl 6."], ["Correct the pinpoint."]);
     if (cite.pins.length) return this.compare(report, cite, act);
@@ -96,14 +128,23 @@ export class Checker {
     return new Stop(some ? "inferred" : "no_basis", "no pinpoint", [some ? "No pinpoint given. Closest provisions are listed." : "No pinpoint given. No provision is close to the proposition."], ["Add a pinpoint."]);
   }
 
+  /** Acts with a name close to the one typed, as citations to choose from. Nothing is checked in their place. */
+  async suggest(report, text) {
+    const typed = nameTyped(text);
+    const found = typed?.name ? await this.register.suggest(typed.name, 4) : [];
+    report.suggestions = found.map(({ name }) => suggested(name, typed));
+    return found.length ? found.map(({ name }) => name) : null;
+  }
+
   async findLaw(report, cite, note) {
     const { asAt } = report.input;
-    const alike = (similar) => (similar.length ? [`Similar titles: ${similar.join("; ")}.`] : []);
-    if (cite.yearMissing) throw new Stop("unverifiable", "no year", ["No year given. The law cannot be identified.", ...alike(await this.register.similar(cite.title))], ["Add the year."]);
+    const alike = (similar) => (similar?.length ? [`Similar titles: ${similar.join("; ")}.`] : []);
+    if (cite.yearMissing) throw new Stop("unverifiable", "no year", ["No year given. The law cannot be identified.", ...alike(await this.suggest(report, cite.text))], ["Add the year."]);
     const name = cite.constitution ? "Constitution" : `${cite.title} ${cite.year}`;
     this.register.warm(name, cite.constitution, asAt).catch(() => {});
     const { title, renamedFrom, similar } = await this.register.findTitle(name, cite.constitution);
     if (!title) {
+      await this.suggest(report, cite.text);
       throw new Stop(cite.jurisdiction ? "no_basis" : "unverifiable", "title not found", [`No title “${name}” on the Federal Register of Legislation.`, ...(similar.length ? alike(similar) : ["No Act in force has a similar title."]),
         ...(cite.jurisdiction ? [] : ["No jurisdiction given. State and territory Acts are not on this Register."])], ["Check the title and year."]);
     }

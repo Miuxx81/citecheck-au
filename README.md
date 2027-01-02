@@ -1,8 +1,14 @@
 # CiteCheck AU
 
-Checks a citation of Commonwealth legislation against the
-[Federal Register of Legislation](https://www.legislation.gov.au): whether the provision exists,
-and whether its words support the proposition cited for it. Corrects the citation to AGLC4.
+Two checks, kept apart:
+
+- **Form**, for every kind of source in AGLC4: cases, legislation, journals, books, reports,
+  theses, news, web pages, treaties, UN documents, foreign law and repeat references. Each change
+  names its rule.
+- **Content**, for Commonwealth legislation only, against the
+  [Federal Register of Legislation](https://www.legislation.gov.au): whether the provision exists,
+  and whether its words support the proposition cited for it. Whether a case, a State or foreign
+  law or a secondary source exists, and what it says, is not checked.
 
 Live at https://miuxx81.github.io/citecheck-au/
 
@@ -17,7 +23,7 @@ Three optional AI agents give a second reading on the visitor's own key. It is a
 | Directly supported | The proposition follows the wording of the provision, in order. Nothing is added. No condition, exception, figure or "not" is omitted |
 | Inferred | The citation exists and the provision is related, but the proposition is in other words. A person must check that the meaning is the same. Each difference is listed |
 | No basis found | The law or pinpoint does not exist, a quotation or figure is missing, "must" is cited where the law says "may", or the provision concerns another matter |
-| Cannot verify | A case, state or territory law, a Bill, or a source that did not open |
+| Cannot verify | A source whose content is not checked, such as a case, State law or an article, or a source that did not open |
 
 The check compares wording. It does not reason about law. The rules are in `js/follow.js` and
 `js/support.js`, and `tests/verdicts.test.mjs` shows them at work.
@@ -84,7 +90,10 @@ node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 | Path | Holds |
 | --- | --- |
 | `index.html`, `styles.css`, `js/app.js` | The page. Each result is set out like a page of a brief: proposition, footnote, exhibit, notes in the margin, signature |
-| `js/citation.js`, `js/aglc.js` | Reading citations, AGLC4 form |
+| `js/classify.js`, `js/citation.js` | What kind of source a citation is, and its parts |
+| `js/aglc.js`, `js/forms.js`, `data/aglc.js` | AGLC4 form: the rules, and the tables of report series, courts, journals, newspapers and treaty series |
+| `js/footnotes.js`, `js/docx.js`, `js/list.js` | A list of footnotes: "ibid" and "(n 5)" followed to their source, footnotes read from a Word file, and the count by kind and status |
+| `js/search.js`, `js/suggest.js` | Fuzzy search for an Act by a misspelt, shortened or partial name. It only suggests |
 | `js/frl.js`, `js/epub.js`, `js/statute.js` | The Register's API, its EPUB files, and sections with positions |
 | `js/follow.js`, `js/support.js`, `js/checker.js` | Whether a claim follows the text, the verdict, and one check from start to finish |
 | `js/desk.js` | Findings, model readings and people's decisions, kept apart |
@@ -131,8 +140,16 @@ it reads go to the AI provider they chose, and their key is stored in this brows
 
 ## Limits
 
-- Commonwealth legislation only. Cases are checked for form and linked to AustLII. The site
+- Content is checked for Commonwealth legislation only. Cases are linked to AustLII. The site
   never opens AustLII, so it does not know whether the linked page exists.
+- Some kinds get only a basic form check: transcripts, practice notes and rulings, submissions,
+  letters and private documents, film and broadcast, international courts other than the ICJ,
+  and dictionaries. The result says so.
+- Form does not show that an author, title, year or page is right. A detail that is missing is
+  marked, such as {publisher}, and never filled in.
+- Plain text has no italics, so missing italics are found only in text pasted with them or in a
+  Word file.
+- Suggested names are of Acts, not of regulations.
 - It does not follow definitions or cross-references by itself.
 - It reads the Register's web text. The authorised version is the PDF.
 - On GitHub Pages the header for `runtime/sandbox-worker.js` in `_headers` is not sent. This

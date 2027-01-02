@@ -25,18 +25,22 @@
       <div data-verdict="direct"><dt>Directly supported</dt><dd>The proposition follows the wording of the provision, in order. Nothing is added. No condition, exception, figure or “not” is omitted.</dd></div>
       <div data-verdict="inferred"><dt>Inferred</dt><dd>The citation exists and the provision is related, but the proposition is in other words. A person must check that the meaning is the same. Each difference is listed.</dd></div>
       <div data-verdict="no_basis"><dt>No basis found</dt><dd>The law or pinpoint does not exist, a quotation or figure is missing, “must” is cited where the law says “may”, or the provision concerns another matter.</dd></div>
-      <div data-verdict="unverifiable"><dt>Cannot verify</dt><dd>A case, state or territory law, a Bill, or a source that did not open.</dd></div>
+      <div data-verdict="unverifiable"><dt>Cannot verify</dt><dd>The content of the source is not checked, such as a case, State law or an article, or the source did not open.</dd></div>
     </dl>
-    <p>Every proposition gets one of these four. With no proposition there is no finding: the site says only whether the citation exists. A person’s decision uses the same four and is recorded beside the finding.</p>
+    <p>Every proposition gets one of these four. With no proposition there is no finding: the site says whether a Commonwealth provision exists, or that only the form was checked. A person’s decision uses the same four and is recorded beside the finding.</p>
     <h2>Scope</h2>
     <dl class="rows">
-      <div><dt>Legislation</dt><dd>Commonwealth Acts, regulations and rules, and the Constitution. Text from the Federal Register of Legislation. The authorised version is the PDF on the Register.</dd></div>
-      <div><dt>Cases</dt><dd>Citation form only, with a link to AustLII. Cases are not opened.</dd></div>
+      <div><dt>Content</dt><dd>Commonwealth Acts, regulations and rules, and the Constitution only. Text from the Federal Register of Legislation. The authorised version is the PDF on the Register.</dd></div>
+      <div><dt>Form</dt><dd>Every kind of source in the <cite>Australian Guide to Legal Citation</cite> (4th ed, 2018). “Ibid” and “(n 5)” are followed to their source. Each change names its rule.</dd></div>
+      <div><dt>Form, basic only</dt><dd>Transcripts, practice notes and rulings, submissions, letters and private documents, film and broadcast, international courts other than the ICJ, and dictionaries. The pattern to compare with is shown.</dd></div>
+      <div><dt>Form only, content not checked</dt><dd>Cases, State, Territory and foreign law, Bills, treaties and all secondary sources. A right form does not show that the source exists, or that its author, title or page is right. Cases link to AustLII, which is not opened.</dd></div>
+      <div><dt>Missing details</dt><dd>Marked in braces, such as {publisher}. They are never filled in.</dd></div>
+      <div><dt>Italics</dt><dd>Checked only in text pasted with its italics, or in a Word file. The file is read in this browser.</dd></div>
+      <div><dt>Suggested names</dt><dd>Acts with a name close to the one typed, not regulations. None is checked until you choose it.</dd></div>
       <div><dt>Not assessed</dt><dd>Judicial interpretation, and definitions in other sections.</dd></div>
-      <div><dt>Citation form</dt><dd><cite>Australian Guide to Legal Citation</cite> (4th ed, 2018).</dd></div>
       <div><dt>Privacy</dt><dd>The Register receives only the name of the law. Propositions stay in the browser unless the assistant is used. Checks are cleared when the tab closes. If “Keep checks on this computer” is ticked, propositions, provision text and the laws looked up stay in this browser until cleared.</dd></div>
     </dl>
-    <h2>Test results</h2>
+    <h2>Test results: content</h2>
     <p>These results are not an accuracy rate. The test is small, and an AI assistant wrote and labelled it. No lawyer has reviewed it.</p>
     <p>192 propositions on 36 laws: 63 correct, 80 wrong, 43 overstated, 6 with a pinpoint that does not exist. Written in three sets. The rules were changed after each set.</p>
     <table>
@@ -53,6 +57,17 @@
       <div><dt>Caution</dt><dd>42 of 63 correct propositions are called “inferred”, because they paraphrase.</dd></div>
       <div><dt>Error found in use</dt><dd>Until 2 January 2027 the site reported some existing paragraphs as missing, among them <cite>Competition and Consumer Act 2010</cite> (Cth) sch 2 s 29(1)(g). No test had covered it. One has been added.</dd></div>
     </dl>
+    <h2>Test results: form and names</h2>
+    <p>Written by the same AI assistant, with the answers set down before each first run. The rules were corrected after each run, so all of them pass today. No lawyer has reviewed them.</p>
+    <table>
+      <thead><tr><th scope="col">Set</th><th scope="col">Right on first run</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Citations of 25 kinds, first</th><td>48 of 56</td></tr>
+        <tr><th scope="row">Citations of 20 kinds, second</th><td>35 of 36</td></tr>
+        <tr><th scope="row">Misspelt or shortened names of Acts, first</th><td>52 of 56</td></tr>
+        <tr><th scope="row">Misspelt or shortened names of Acts, second</th><td>31 of 34</td></tr>
+      </tbody>
+    </table>
   </main>
   <footer>
     <p>Not legal advice. Independent of the Register, AustLII and the publishers of AGLC. <a href="https://github.com/Miuxx81/citecheck-au" rel="noopener">Source code</a>, Apache 2.0.</p>
