@@ -13,9 +13,9 @@ try {
     findings: App.desk.items.map(({ id, report }) => ({ id, citation: report.input.citation, found: report.verdict.label })),
   }));
   const needsKey = !engine.mockLLM && !engine.publisherFundedLLM && (!engine.byokKey || engine.byokKey === "demo");
-  status.textContent = needsKey ? "AI key needed. Add it under AI model settings." : "Ready.";
-  // The key belongs to the settings, below the chat.
-  for (const box of document.querySelectorAll('[data-ns-slot="settings"] details')) box.open = false;
+  status.textContent = needsKey ? "Add your AI key below to start." : "Ready.";
+  // The settings open by themselves only when the key is still missing.
+  for (const box of document.querySelectorAll('[data-ns-slot="settings"] details')) box.open = needsKey && !box.parentElement.closest("details");
   const first = document.querySelector("#ns-msgs .ns-msg.bot");
   if (first && !needsKey) first.textContent = "Enter a proposition and its citation, or a check number: C1 is [1].";
 } catch (error) {
