@@ -2,12 +2,10 @@ name: verdict
 on: { push: { branches: [verdict] } }
 permissions: { contents: read }
 jobs:
-  film:
+  names:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install --no-save playwright-core@1 && npx playwright-core install ffmpeg
-      - run: RECORD=1 node scripts/partner_live.mjs
-      - run: ls -l pictures && echo FILM && base64 -w 4000 pictures/partner.webm && echo ENDFILM
+      - run: node scripts/list_rules.mjs
