@@ -204,6 +204,21 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: `${folder}/${name}-page.jpg`, type: "jpeg", quality: 80, fullPage: true });
 }
+// The Register does not answer, and then it does.
+{
+  const page = await open(1280, 900);
+  const stop = (route) => route.abort();
+  await page.context().route(/legislation\.gov\.au/, stop);
+  await page.locator("[data-sample-essay]").first().click();
+  await finish(page);
+  const down = await rows(page);
+  const told = await page.locator(".summary .warn").innerText();
+  say(down.slice(0, 6).every((one) => one.group === "unread" && one.code === "unverifiable") && /did not answer for 6 citations/.test(told), `Register down: “${told}”`);
+  await page.context().unroute(/legislation\.gov\.au/, stop);
+  await page.click("text=Check again");
+  await finish(page);
+  say((await rows(page)).filter((one) => one.code === "no_basis").length === 4, "Register back: “Check again” gives the findings");
+}
 await browser.close();
 server?.kill();
 console.log(failed ? `${failed} failed.` : "All as expected.");

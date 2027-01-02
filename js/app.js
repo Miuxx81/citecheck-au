@@ -189,7 +189,7 @@ export class App {
     const waiting = setTimeout(() => say("Reading the Register…"), 150);
     try {
       App.list = App.isList() || jobs.length > 1;
-      Object.assign(App, { jobs, asAt });
+      App.last = [jobs, asAt];
       App.filter = {};
       if (App.list) {
         // Each result is shown as soon as it is made, in its place.
@@ -320,7 +320,7 @@ export class App {
       if (narrowed) group.open = true;
     }
     const wanted = () => items.filter((item) => visible.has(item.id));
-    const bar = summary(items.map((item) => item.report), App.remarks || [], { filter, total: App.total, text: App.text, onFilter: App.narrow, onRetry: () => App.run(App.jobs, App.asAt), exportCsv: () => App.exportCsv(wanted()), exportReport: () => saveReport(wanted()) });
+    const bar = summary(items.map((item) => item.report), App.remarks || [], { filter, total: App.total, text: App.text, onFilter: App.narrow, onRetry: () => App.run(...App.last), exportCsv: () => App.exportCsv(wanted()), exportReport: () => saveReport(wanted()) });
     if (box.firstElementChild?.matches(".summary")) box.firstElementChild.replaceWith(bar); else box.prepend(bar);
     if (key) $(`.chip[data-filter="${key}"]`)?.focus({ preventScroll: true });
     if (!box.querySelector(":scope > .scope-note")) box.append(scopeNote(App.text));
