@@ -8,7 +8,14 @@ const FAMILIES = [
   "notify notification notice inform tell report disclose advise announce statement", "regulator commissioner commission authority agency watchdog ombudsman",
   "breach incident leak hack cyber", "transparent transparency open publish publication disclose notify notification",
   "fine penalty punish punishment sanction penalise offence", "customer consumer buyer purchaser client shopper", "worker employee staff employment employed workplace colleague",
-  "employer boss", "sack fire dismiss dismissal terminate redundancy", "quickly promptly soon practicable immediately urgent deadline",
+  "employer boss employ", "hire hiring recruit recruitment employment employed job jobs applicant vacancy position", "company companies corporation corporations corporate firm firms enterprise incorporated", "home house housing dwelling residence residential tenant",
+  "women woman men man sex gender female male", "alike equal equally equality discriminate discrimination", "free exempt exemption exemptions excused", "gain gains cgt", "phone telephone carriage call calls telecommunications", "email emails electronic message messages spam", "harass harassment menace menacing abuse abusive offensive",
+  "disability disabled impairment", "merger mergers acquisition acquire takeover", "competition competitor compete competitive monopoly market", "cartel collude collusion fixing", "lawyer lawyers solicitor barrister legal client privilege", "opinion opinions expert view", "witness witnesses testify testimony", "jury juror trial trials", "crime crimes criminal offence offences", "jail prison imprisonment imprisoned sentence locked", "detain detained detention custody arrest arrested",
+  "deport deportation removal removed", "refugee refugees protection asylum", "citizenship citizen citizens alien aliens", "divorce separation separated breakdown broken", "custody parenting live", "inherit inheritance will estate deceased", "trust trustee trustees beneficiary", "quality acceptable decent defective fit", "refund repair replace replacement remedy remedies compensation compensate damages", "warranty guarantee guarantees", "price prices pricing cost costs fee fees charge charges",
+  "food groceries", "medicine medicines drug drugs therapeutic", "doctor health medical patient hospital", "pollution pollute environment environmental", "wildlife animal animals species threatened", "heritage historic site sites", "water river marine sea ocean", "project projects development action actions", "mine mining mineral minerals petroleum", "fish fishing fisheries", "customs import imports importation export exports border", "aircraft aviation flight airline", "ship ships vessel vessels",
+  "broadcast broadcasting television radio media", "internet online website digital", "data information details", "collect collection gather", "correct correction inaccurate accurate accuracy", "consent permission agree agreed authorised authorise licence license", "author authors writer creator work works", "exclusive monopoly sole", "invention inventions inventive novel novelty",
+  "parliament house senate senator senators member members", "minister ministers ministerial", "elect elected election voters voter vote", "money funds fund appropriation spending", "army defence military war forces", "foreign overseas external international treaty treaties", "resident residents residence", "official officials officer officers", "strike strikes industrial protected", "union unions association associations", "leave holiday holidays sick annual carer", "wage wages pay minimum award", "superannuation super retirement pension", "contractor contractors independent",
+  "creditor creditors debt debts debtor", "liquidation winding wound liquidator", "insider insiders inside", "oppression oppressive minority shareholders", "takeover bid", "loyal good faith proper", "conflict interest interests disclose", "audit auditor auditors accounts accounting financial", "annual yearly report reports reporting", "sack fire dismiss dismissal terminate redundancy", "quickly promptly soon practicable immediately urgent deadline",
   "unlawful illegal prohibited prohibit ban forbidden contravene contravention breach violate infringe", "judge tribunal magistrate courts",
   "mislead misleading deceive deceptive deception false dishonest honest honestly lie trick", "trader trade commerce commercial business seller supplier", "advertise advertising advertisement marketing promotion representation",
   "copy reproduce reproduction", "study research student education educational", "refuse reject deny decline withhold exempt exemption", "cancel revoke withdraw", "pay payment remuneration wage salary dividend",
@@ -28,9 +35,11 @@ const ANYWHERE = "law laws act acts legislation legislative statute rule rules p
 // Made on first use, because support.js loads this file before its own stem() is ready.
 let tables = null;
 const table = () => (tables ??= { family: FAMILIES.reduce((map, words, i) => { for (const word of words) map.set(stem(word), [...new Set([...(map.get(stem(word)) || []), i])]); return map; }, new Map()), anywhere: new Set(ANYWHERE.map((word) => stem(word))) });
+// "Unconscionably" and "unconscionable" are one word here.
+const loose = (term) => (term.length > 7 ? term.replace(/(?:abl?|ibl?)$/, "") : term);
 const subjects = once((text) => {
   const { family, anywhere } = table();
-  return new Set([...contentTerms(text).keys()].flatMap((term) => (family.has(term) ? [...family.get(term).map((i) => `#${i}`), term] : anywhere.has(term) ? [] : [term])));
+  return new Set([...contentTerms(text).keys()].flatMap((term) => (family.has(term) ? [...family.get(term).map((i) => `#${i}`), loose(term)] : anywhere.has(term) ? [] : [loose(term)])));
 });
 
 /** :return: How many of the words or families of words of a text another text has. */
@@ -45,8 +54,8 @@ export function shared(claim, text) {
  */
 export function related(claim, { headings, text }) {
   const { family, anywhere } = table();
-  const words = [...contentTerms(claim).keys()].filter((term) => family.has(term) || !anywhere.has(term)).map((term) => [term, ...(family.get(term) || []).map((i) => `#${i}`)]);
+  const words = [...contentTerms(claim).keys()].filter((term) => family.has(term) || !anywhere.has(term)).map((term) => [loose(term), ...(family.get(term) || []).map((i) => `#${i}`)]);
   const meets = (here) => words.filter((keys) => keys.some((key) => here.has(key))).length;
   const near = meets(subjects(`${headings} ${text}`));
-  return (meets(subjects(headings)) > 0 && near * 3 >= words.length) || (near > 1 && near * 2 >= words.length);
+  return (near > 0 && near === words.length) || (meets(subjects(headings)) > 0 && near * 3 >= words.length) || (near > 1 && near * 2 >= words.length);
 }

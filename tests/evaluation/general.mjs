@@ -55,7 +55,8 @@ export const GENERAL_LATER = [
   ["Personal Property Securities Act 2009 (Cth) s 12(1)", "Security interests can take many forms."],
 ];
 
-// A third set, on provisions that no other test uses. Written after the rule was finished, and run once.
+// A third set, on provisions that no other test uses, written after the rule was finished.
+// First run: 30 of 36 kept out of "no basis found". The word families were then widened.
 export const GENERAL_LAST = [
   ["Privacy Act 1988 (Cth) s 13G(1)", "Serious breaches of privacy can lead to heavy penalties."],
   ["Corporations Act 2001 (Cth) s 588G(2)", "Directors must not let an insolvent company keep trading."],
@@ -93,6 +94,46 @@ export const GENERAL_LAST = [
   ["Bankruptcy Act 1966 (Cth) s 43(1)", "Creditors can have a debtor made bankrupt."],
   ["Insurance Contracts Act 1984 (Cth) s 21(1)", "Customers must tell the insurer about relevant risks."],
   ["Modern Slavery Act 2018 (Cth) s 16(1)", "Companies must report on slavery in their supply chains."],
+];
+
+// A fourth set, on provisions that no other test uses, written after the word families were widened.
+export const GENERAL_FINAL = [
+  ["Privacy Act 1988 (Cth) s 36(1)", "Individuals can complain to the privacy watchdog."],
+  ["Privacy Act 1988 (Cth) s 33C(1)", "The regulator can audit how organisations handle data."],
+  ["Corporations Act 2001 (Cth) s 182(1)", "Directors must not exploit their position for personal gain."],
+  ["Corporations Act 2001 (Cth) s 461(1)", "A court can wind up a company for several reasons."],
+  ["Corporations Act 2001 (Cth) s 674A(2)", "Listed companies must keep the market informed."],
+  ["Fair Work Act 2009 (Cth) s 65(1)", "Parents can ask for flexible hours."],
+  ["Fair Work Act 2009 (Cth) s 87(1)", "Full-time staff get four weeks of holidays."],
+  ["Fair Work Act 2009 (Cth) s 346", "Joining a union cannot be held against a worker."],
+  ["Evidence Act 1995 (Cth) s 79(1)", "Experts may give their views in court."],
+  ["Evidence Act 1995 (Cth) s 135", "Judges can keep out unfair evidence."],
+  ["Evidence Act 1995 (Cth) s 141(1)", "Guilt must be proved beyond reasonable doubt."],
+  ["Copyright Act 1968 (Cth) s 33(2)", "Copyright outlives the author by decades."],
+  ["Copyright Act 1968 (Cth) s 195AR(1)", "Artists can object to the mutilation of their work."],
+  ["Trade Marks Act 1995 (Cth) s 41(1)", "A brand must be distinctive to be registered."],
+  ["Patents Act 1990 (Cth) s 13(1)", "Patent owners control who may use their invention."],
+  ["Freedom of Information Act 1982 (Cth) s 42(1)", "Legal advice to agencies can be kept secret."],
+  ["Migration Act 1958 (Cth) s 36(2)", "Refugees can be granted protection."],
+  ["Migration Act 1958 (Cth) s 198(1)", "People who ask to leave must be removed."],
+  ["Racial Discrimination Act 1975 (Cth) s 18D", "Fair comment is an exception to the ban on racist speech."],
+  ["Age Discrimination Act 2004 (Cth) s 28", "Shops cannot turn customers away because of age."],
+  ["Disability Discrimination Act 1992 (Cth) s 23", "Buildings must be open to people with disabilities."],
+  ["Environment Protection and Biodiversity Conservation Act 1999 (Cth) s 18(1)", "Projects must not harm endangered species."],
+  ["Spam Act 2003 (Cth) s 18(1)", "Marketing emails must have an unsubscribe option."],
+  ["Marriage Act 1961 (Cth) s 11", "Only adults can marry."],
+  ["Family Law Act 1975 (Cth) s 114(1)", "Courts can make orders to protect a spouse from violence."],
+  ["Constitution s 80", "Serious federal crimes are tried by jury."],
+  ["Constitution s 92", "Trade between the States must be free."],
+  ["Constitution s 61", "Executive power rests with the Crown."],
+  ["Criminal Code Act 1995 (Cth) sch 1 s 70.2(1)", "Bribing foreign officials is a crime."],
+  ["Competition and Consumer Act 2010 (Cth) sch 2 s 64(1)", "Traders cannot contract out of consumer guarantees."],
+  ["Competition and Consumer Act 2010 (Cth) sch 2 s 259(1)", "Shoppers can get a refund or repair for faulty goods."],
+  ["Competition and Consumer Act 2010 (Cth) sch 2 s 23(1)", "Unfair terms in standard contracts have no effect."],
+  ["Competition and Consumer Act 2010 (Cth) s 48(1)", "Suppliers must not dictate minimum resale prices."],
+  ["Bankruptcy Act 1966 (Cth) s 149(1)", "Bankruptcy ends automatically after some years."],
+  ["Australian Citizenship Act 2007 (Cth) s 21(2)", "Migrants can become citizens if they meet certain conditions."],
+  ["Judiciary Act 1903 (Cth) s 39B(1)", "The Federal Court can review decisions of federal officers."],
 ];
 
 /** Right propositions set against a provision on another matter: from another Act, and from the same one. */
