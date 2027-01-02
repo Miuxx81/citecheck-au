@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { parseCitation } from "../js/citation.js";
 import { API } from "../js/frl.js";
+import { locate, parseAct } from "../js/statute.js";
+import { assess } from "../js/support.js";
 import { newDesk, setUp } from "./helpers.mjs";
 
 test("an Act that is not on the Register", async () => {
@@ -175,4 +178,13 @@ test("a wrong year is told apart from an Act that does not exist, and the relate
 test("a wrong section is answered in the first line: what it is about, and where the words may be", async () => {
   const { verdict } = await setUp().check("Competition and Consumer Act 2010 (Cth) s 18", "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.");
   assert.equal(verdict.meaning, "Section 18 concerns another matter, “Meetings of Commission”. Closer provision: sch 2 s 18(1), “Misleading or deceptive conduct”.");
+});
+
+test("“must notify” is a duty, not a bar: “not” inside another word is not “not”", () => {
+  const act = (text) => parseAct([{ path: "a", html: `<p class="ActHead5">5  Notice</p><p class="subsection">(1) ${text}</p>` }]);
+  const of = (claim, text) => { const law = act(text); const { verdict, reasons } = assess(claim, locate(law, parseCitation("Example Act 2001 (Cth) s 5(1)").pins[0]), law); return [verdict, reasons[0]]; };
+  assert.deepEqual(of("An entity must notify the Commissioner.", "An entity may notify the Commissioner."), ["no_basis", "The proposition says “must”. The provision says “may”."]);
+  assert.equal(of("An entity must notify the Commissioner.", "An entity must notify the Commissioner.")[0], "direct");
+  assert.equal(of("An entity may notify the Commissioner.", "An entity must notify the Commissioner.")[0], "inferred");
+  assert.equal(of("An entity must not notify the Commissioner.", "An entity must notify the Commissioner.")[0], "inferred");
 });

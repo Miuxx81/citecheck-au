@@ -8,6 +8,8 @@ import { parseCitation } from "../js/citation.js";
 import { separate } from "../js/extract.js";
 import { readFootnotes, resolve } from "../js/footnotes.js";
 import { ActNames } from "../js/search.js";
+import { parseAct } from "../js/statute.js";
+import { closest } from "../js/support.js";
 import { NO_MATCH, PROSE, UNTIDY } from "./prose-cases.mjs";
 import { PROSE_LATER, UNTIDY_LATER } from "./prose-unseen.mjs";
 import { PROSE_HAND, UNTIDY_HAND } from "./prose-hand.mjs";
@@ -148,4 +150,8 @@ for (const { text, want } of [...MIXED, ...LAYOUTS_LATER, ...LAYOUTS_LAST]) test
 test("italics in the text around the citations raise no advice on the citations", () => {
   const { sources } = resolve(readFootnotes("An entity must act (Privacy Act 1988 (Cth) s 13G).\n\n*This is general information only.*"), names);
   assert.deepEqual(sources[0].form.issues, []);
+});
+test("a definition is not offered as the closer provision for a duty", () => {
+  const act = parseAct([{ path: "a", html: '<p class="ActHead5">10  Annual turnover</p><p class="subsection">(1) The annual turnover of an entity is the amount notified to the Commissioner.</p><p class="ActHead5">20  Notice</p><p class="subsection">(1) An entity must notify the Commissioner as soon as practicable.</p><p class="ActHead5">30  Forms</p><p class="subsection">(1) A form is approved in writing.</p>' }]);
+  assert.deepEqual(closest("An entity must notify the Commissioner within 72 hours", act).map(({ pin }) => pin), ["s 20(1)"]);
 });

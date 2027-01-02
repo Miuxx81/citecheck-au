@@ -121,14 +121,16 @@ export function readNumbers(text) {
 const unitOf = (word) => (word ? word.replace(/percent|%/, "per cent").replace(/s$/, "") : null);
 
 const FORBIDS = /\b(must not|may not|cannot|can not|shall not|prohibit\w*|not permitted|not allowed|forbidden|unlawful|illegal|commits an offence|contravenes?|is an offence)\b/;
-const OBLIGES = /\b(must(?! not)|shall(?! not)|is required to|are required to|required to|requires?|obliged|obligation|duty|mandatory|has to|have to|needs? to)\b/;
-const PERMITS = /\b(may(?! not)|can(?! not)|is permitted|are permitted|is allowed|discretion|entitled|is able to)\b/;
+const OBLIGES = /\b(must(?! not\b)|shall(?! not\b)|is required to|are required to|required to|requires?|obliged|obligation|duty|mandatory|has to|have to|needs? to)\b/;
+const PERMITS = /\b(may(?! not\b)|can(?! not\b)|is permitted|are permitted|is allowed|discretion|entitled|is able to)\b/;
 const TIMING = /\b(as soon as (?:is )?(?:reasonably )?practicable(?: after [^,.;]{1,80})?|immediately|promptly|forthwith|without delay|within [^,.;]{1,60}|before the end of [^,.;]{1,60}|not later than [^,.;]{1,60})/;
 
 const forceOf = (text) => {
   const plain = normalise(text);
   return { forbids: FORBIDS.test(plain), obliges: OBLIGES.test(plain), permits: PERMITS.test(plain) };
 };
+
+const hasForce = (text) => Object.values(forceOf(text)).some(Boolean);
 
 const textOf = (lines) => lines.filter((line) => line.kind !== "heading").map((line) => line.text).join(" ");
 const clip = (text, most = 110) => (text.length > most ? `${text.slice(0, most - 3)}…` : text);
@@ -285,6 +287,7 @@ function findElsewhere(act, { claim, quotes, terms, share = 0, skip = [] }) {
   const { rules, rare } = indexOf(act);
   const shown = new Set(skip.filter((line) => !line.opening).map((line) => `${line.label}${line.text}`));
   const numbers = readNumbers(claim);
+  const states = hasForce(claim);
   const found = [];
   for (const rule of rules) {
     if (quotes.length) { if (quotes.every((quote) => quoteAppears(quote, rule.text))) found.push({ rule, score: 2 }); continue; }
@@ -292,7 +295,9 @@ function findElsewhere(act, { claim, quotes, terms, share = 0, skip = [] }) {
     const fit = overlap(terms, rule.terms, rare);
     if (fit < 0.6 || rule.lines.every((line) => shown.has(`${line.label}${line.text}`))) continue;
     const here = numbers.length ? readNumbers(rule.text) : [];
-    const score = fit * (numbers.length ? 0.7 + 0.3 * (numbers.filter((n) => here.some((item) => item.value === n.value)).length / numbers.length) : 1);
+    // A definition or a list says nothing of what someone must or may do.
+    const same = numbers.filter((n) => here.some((item) => item.value === n.value)).length;
+    const score = fit * (states && !hasForce(rule.text) && !same ? 0.8 : 1) * (numbers.length ? 0.7 + 0.3 * (same / numbers.length) : 1);
     if (score >= 0.6 && score >= share + 0.15) found.push({ rule, score });
   }
   // A provision whose words the proposition follows comes first. Of two equal fits, the shorter wins.
