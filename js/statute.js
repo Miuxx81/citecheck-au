@@ -176,9 +176,15 @@ export function locate(act, pin, definition) {
     return defined.length ? { ...found, lines: defined } : { ...found, status: "no_definition", lines: [] };
   }
   if (!subs.length || matches.length > 1) return { ...found, lines };
-  const exact = lines.filter((line) => startsWith(line.path, subs) && line.kind !== "heading");
-  if (!exact.length) {
-    const depth = lines.some((line) => startsWith(line.path, subs.slice(0, -1))) ? subs.length - 1 : 0;
+  // "s 16(1)(a)–(c)" runs from the first line of (a) to the last line of (c).
+  const end = pin.to?.subs?.length ? [...subs.slice(0, Math.max(0, subs.length - pin.to.subs.length)), ...pin.to.subs] : null;
+  const under = (prefix) => lines.filter((line) => startsWith(line.path, prefix) && line.kind !== "heading");
+  const last = end && under(end).at(-1);
+  const wanted = end && under(subs).length && !last ? end : subs;
+  const exact = end && last ? lines.slice(lines.indexOf(under(subs)[0]), lines.indexOf(last) + 1).filter((line) => line.kind !== "heading") : under(wanted);
+  if (!exact.length || !under(subs).length) {
+    const depth = lines.some((line) => startsWith(line.path, wanted.slice(0, -1))) ? wanted.length - 1 : 0;
+    subs = wanted;
     return { ...found, status: "no_subprovision", lines, subsections: [...new Set(lines.filter((line) => line.path.length > depth && startsWith(line.path, subs.slice(0, depth))).map((line) => line.path[depth]))].slice(0, 30) };
   }
   // Keep the opening words a paragraph depends on, such as "The entity must:".

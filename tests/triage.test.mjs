@@ -68,3 +68,14 @@ test("Essay Helper asks before it sends, and names what it sends and to whom", (
   assert.ok(manifest);
   assert.ok(!/innerHTML/.test(code), "what another site sends back is never read as markup");
 });
+
+test("when the Register does not answer, no law is listed as having nothing to correct", async () => {
+  const { register, checker } = setUp();
+  const names = await register.names();
+  const { jobs } = jobsOf(SAMPLE_ESSAY, names);
+  register.fetcher = async () => { throw new TypeError("Failed to fetch"); };
+  register.names = async () => names;
+  const reports = await checkAll(checker, jobs);
+  assert.deepEqual(reports.slice(0, 6).map((report) => [groupOf(report), report.verdict.code, report.verdict.basis]), Array(6).fill(["unread", "unverifiable", "source unavailable"]));
+  assert.deepEqual(reports.slice(6).map(groupOf), ["form", "form", "form"]);
+});

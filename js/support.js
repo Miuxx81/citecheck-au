@@ -124,12 +124,20 @@ const unitOf = (word) => (word ? word.replace(/percent|%/, "per cent").replace(/
 const FORBIDS = /\b(must not|may not|cannot|can not|shall not|prohibit\w*|not permitted|not allowed|forbidden|unlawful|illegal|commits an offence|contravenes?|is an offence)\b/;
 const OBLIGES = /\b(must(?! not\b)|shall(?! not\b)|is required to|are required to|required to|requires?|obliged|obligation|duty|mandatory|has to|have to|needs? to)\b/;
 const PERMITS = /\b(may(?! not\b)|can(?! not\b)|is permitted|are permitted|is allowed|discretion|entitled|is able to)\b/;
-const TIMING = /\b(as soon as (?:is )?(?:reasonably )?practicable(?: after [^,.;]{1,80})?|immediately|promptly|forthwith|without delay|within [^,.;]{1,60}|before the end of [^,.;]{1,60}|not later than [^,.;]{1,60})/;
+const TIMING = /\b(as soon as (?:is )?(?:reasonably )?practicable(?: after [^,.;]{1,80})?|immediately(?! (?:before|after)\b)|promptly|forthwith|without delay|within [^,.;]{1,60}|before the end of [^,.;]{1,60}|not later than [^,.;]{1,60})/;
 
-const forceOf = (text) => {
-  const plain = normalise(text);
-  return { forbids: FORBIDS.test(plain), obliges: OBLIGES.test(plain), permits: PERMITS.test(plain) };
+// "Is not required to" sets a person free. It says neither "must" nor "must not".
+const FREES = /\b(?:(?:is|are|was|were) not (?:required|obliged|bound)|need not|not (?:required|obliged))\b(?: by [^,.;]{1,40}?)?(?: to\b)?/g;
+// "May restrain unlawful conduct" forbids nothing: the word describes what is acted on.
+const ACTED_ON = /\b(?:may|can|must|shall|power to|powers to)(?! not\b)[^.;]{1,90}?\b(?:unlawful|illegal|prohibited|contravenes?)\b/g;
+const forceOf = (text, claim = false) => {
+  const given = normalise(text);
+  const plain = given.replace(FREES, " ");
+  return { forbids: FORBIDS.test(claim ? plain.replace(ACTED_ON, (all) => all.replace(/\w+$/, "")) : plain), obliges: OBLIGES.test(plain), permits: PERMITS.test(plain), frees: plain !== given };
 };
+
+const TIME = /hour|day|week|month|year/;
+const DENIES = /\b(?:does|do) not (?:\w+ )?(?:impose|contain|set|fix|specify|prescribe|mention|include|state|provide|refer)\b|\bcontains? no\b|\bthere (?:is|are) no\b/i;
 
 const hasForce = (text) => Object.values(forceOf(text)).some(Boolean);
 
@@ -188,9 +196,10 @@ function explain({ extra, absent = extra, order, left }, marks = []) {
 const FORCE_WORD = /^(?:must|shall|may)$/i;
 
 /** "Must", "must not" and "may" are different law. */
-function compareForce(says, law) {
+function compareForce(says, law, condition) {
+  if (says.frees && !says.obliges) return law.obliges && !law.frees && !law.permits ? ["no_basis", "The proposition says “not required”. The provision says “must”."] : null;
   if (says.forbids && !law.forbids) return law.permits && !law.obliges ? ["no_basis", "The proposition states a prohibition. The provision is permissive."] : ["inferred", "The proposition states a prohibition. The provision does not."];
-  if (says.obliges && !law.obliges) return !law.forbids && law.permits ? ["no_basis", "The proposition says “must”. The provision says “may”."] : ["inferred", "The proposition states an obligation. The provision is not expressed as one."];
+  if (says.obliges && !law.obliges) return !law.forbids && law.permits && !condition ? ["no_basis", "The proposition says “must”. The provision says “may”."] : ["inferred", "The proposition states an obligation. The provision is not expressed as one."];
   if (says.permits && !says.obliges && !law.permits && (law.obliges || law.forbids)) return ["inferred", "The proposition says “may”. The provision is mandatory."];
   return null;
 }
@@ -203,13 +212,16 @@ function compareForce(says, law) {
  *   provision's words left out. marks say which words stand in both texts.
  */
 export function assess(written, located, act) {
-  const claim = written.replace(/\s+/g, " ").trim();
+  let claim = written.replace(/\s+/g, " ").trim();
+  // A term in quotation marks that is the heading of the section is its name, not a passage from it.
+  for (const quote of readQuotes(claim).quotes) if (!quoteAppears(quote, textOf(located.lines)) && quoteAppears(quote, located.heading || "")) claim = claim.replace(new RegExp(`[“"‘'](${quote.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})[”"’']`), " $1 ");
   if ((claim.match(/[^\x00-\u024f\u2000-\u20cf]/g) || []).length > (claim.match(/[A-Za-z]{2,}/g) || []).length) return { verdict: "unverifiable", basis: "another language", reasons: ["The proposition is not in English. Enter it in English to compare it."], review: ["Read the provision and decide."], omitted: [], marks: [], elsewhere: [] };
   const { rare } = indexOf(act);
   const lines = located.lines.filter((line) => line.kind !== "heading");
   const text = textOf(lines);
   const { quotes, rest } = readQuotes(claim);
   const own = quotes.length ? rest : claim;
+  const denied = own.split(/[,;:]|\b(?:but|and|although|though)\b/).filter((part) => DENIES.test(part)).join(" ; ");
   const terms = contentTerms(own);
   if (!quotes.length && !terms.size) return { verdict: "unverifiable", basis: "nothing to compare", reasons: ["The proposition has no words that can be compared with the provision."], review: ["Read the provision and decide."], omitted: [], marks: [], elsewhere: [] };
   const provisions = located.provisions || [located.provision];
@@ -225,13 +237,19 @@ export function assess(written, located, act) {
   // Every amount and period must be in the text, and every quotation, exactly.
   const has = readNumbers(text);
   const figures = readNumbers(own).filter((number) => !has.some((item) => item.value === number.value && (!number.unit || !item.unit || item.unit === number.unit)));
-  for (const { text: figure, unit } of figures) {
-    const timing = /hour|day|week|month|year/.test(unit || "") ? normalise(text).match(TIMING) : null;
-    find("no_basis", "figure missing", `“${figure}” is not in the provision.${timing ? ` It says “${clip(timing[0])}”.` : ""}`);
+  const absent = new Set(readNumbers(denied).map(({ text: figure }) => figure));
+  for (const { text: figure, unit, money } of figures.filter((number) => !absent.has(number.text))) {
+    const period = TIME.test(unit || "");
+    const like = has.filter((item) => (money ? item.money : period ? TIME.test(item.unit || "") : unit && item.unit === unit));
+    const timing = period && !like.length ? normalise(text).match(TIMING) : null;
+    find("no_basis", "figure missing", `“${figure}” is not in the provision.${timing ? ` It says “${clip(timing[0])}”.` : like.length && like.length < 3 ? ` It says ${like.map((item) => `“${item.text}”`).join(" and ")}.` : ""}`);
   }
+  if (denied) find("inferred", "says what is absent", "The proposition says what the provision does not contain. Comparing words cannot show that.");
   const lost = quotes.filter((quote) => !quoteAppears(quote, text));
   for (const quote of lost) find("no_basis", "quotation missing", `Quotation not found in the provision: “${clip(quote)}”.`);
-  const force = compareForce(forceOf(own), forceOf(text));
+  // "May … if: (a) …": what paragraph (a) asks for is a condition, so "must" is not simply wrong.
+  const condition = lines.some((line) => line.opening && /\bif:?$/.test(line.text.trim()));
+  const force = compareForce(forceOf(own, true), forceOf(text), condition);
   if (force) find(force[0], "different force", force[1]);
 
   if (quotes.length) {
@@ -248,12 +266,16 @@ export function assess(written, located, act) {
     const around = { headings: `${trail(provisions[0]).slice(0, -1).join(" ")} ${located.heading || ""}`, text: provisions.map((provision) => textOf(provision.lines)).join(" ") };
     better = findElsewhere(act, { claim, terms, quotes: [], share, skip: located.lines });
     const why = explain({ ...path, order: false, left: [] }, marks);
+    // The words are in the same section, outside the paragraph cited: the pinpoint is too narrow.
+    const whole = better.find((one) => one.strong && located.provisions?.length === 1 && !provisions[0].schedule && one.pin.match(/^s ([^\s(]+)/)?.[1] === String(provisions[0].number));
+    if (whole) better = [{ ...whole, strong: false }, ...better.filter((one) => one !== whole).map((one) => ({ ...one, strong: false }))];
     const other = provisions.length === 1 && namesake(act, provisions[0]);
     if (other && shared(own, other.heading) > shared(own, provisions[0].heading) && shared(own, `${trail(other).join(" ")} ${textOf(other.lines)}`) > shared(own, `${around.headings} ${around.text}`)) {
       const pin = `sch ${other.schedule} s ${other.number}`;
       better = [better.find((one) => one.pin.startsWith(pin)) || { strong: true, pin, heading: other.heading, exact: false, text: clip(other.lines.map((line) => `${line.label ? `${line.label} ` : ""}${line.text}`).join(" "), 420) }, ...better.filter((one) => !one.pin.startsWith(pin))].map((one, i) => (i ? one : { ...one, strong: true }));
     }
     if (better.some((one) => one.strong) || !related(own, around)) find("no_basis", "different topic", "The provision has few words in common with the proposition.", ...why);
+    else if (whole) find("inferred", "pinpoint too narrow", `The words are in ${whole.pin}. Check the pinpoint.`);
     else find("inferred", "few words in common", ...why);
   }
 
