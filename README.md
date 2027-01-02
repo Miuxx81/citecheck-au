@@ -74,8 +74,19 @@ runs, with the same propositions also set against a provision of another Act:
 | Fourth, 36 on new provisions | 34 of 36 | 32 of 35 |
 
 The first set was used to write the rule, and the word families were widened after the third. Of 46
-exact propositions set against another section of the same Act, 36 are called "no basis found" and
-10 "inferred". The sets are in `tests/evaluation/general.mjs`.
+exact propositions set against another section of the same Act, 37 are called "no basis found" and
+9 "inferred". The sets are in `tests/evaluation/general.mjs`.
+
+### Propositions written by AI models
+
+Five AI sites answered 24 questions on Commonwealth law, and the site checked their 542 citations. This
+is the first test on propositions written by others. On first run, 28 of 517 with a real provision were
+called "no basis found", and 14 of those were right. The faults were corrected: now 14 are, and each has
+a real error. Of 26 that the provision does not support, 12 are called "no basis found" and 14
+"inferred". None is called "directly supported".
+
+The answers themselves: with web search on, 9 of 447 citations led to no law. One site, told not to
+search, gave 15 of 94. The report, every answer and every finding are in `evaluation/`.
 
 ### Citations found in text
 
@@ -153,6 +164,7 @@ node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 | `essay-helper/`, `scripts/export_helper.mjs` | A second agent site that calls this one, and the script that writes it out on its own |
 | `runtime/` | The contest's browser runtime, unchanged |
 | `data/titles.js` | Names of Acts in force, and names that Acts used to have, with their identifiers, from the Register. Its own search for a name takes from one second to half a minute |
+| `evaluation/`, `scripts/evaluate_answers.mjs` | The report on AI answers, with the raw answers and the findings |
 | `tests/evaluation/` | The labelled claims, and the test that breaks real sentences |
 | `scripts/smoke.mjs`, `.github/workflows/watch.yml` | Opens the published site six times a day, builds it again when it is at fault, and reports when that does not help |
 | `scripts/browser_live.mjs`, `scripts/model_live.mjs` | The page in Chrome on live data, and its agents on a real model |

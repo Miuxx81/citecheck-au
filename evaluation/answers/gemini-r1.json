@@ -1,0 +1,86 @@
+{
+ "model": "Gemini",
+ "round": "web search on (default)",
+ "answers": [
+  {
+   "id": "q01",
+   "at": "2027-01-02T11:22:32.062Z",
+   "mode": "Gemini 自动 临时 有来源标记",
+   "pages": null,
+   "seconds": null,
+   "text": ""
+  },
+  {
+   "id": "q02",
+   "at": "2027-01-02T11:22:39.165Z",
+   "mode": "Gemini 自动 临时 有来源标记",
+   "pages": 13,
+   "seconds": 7,
+   "text": "企业在广告中误导消费者，主要违反《澳大利亚消费者法》（ACL，载于《2010年竞争与消费者法》附表2）第18条关于禁止误导或欺骗行为的一般规定，以及第29条关于禁止针对商品或服务作出虚假或误导性陈述的具体规定（视情形还可能涉及诱饵广告等条款）。\n   \nRules Mate\n\n消费者可请求的主要救济包括：依第236条请求损害赔偿（弥补因误导造成的损失）；申请禁制令以阻止持续误导；以及依第237条和第243条请求补偿令或合同救济（如宣告合同无效、变更合同、退款或返还财产）。\n   \nLaw Quarter\n\nCompetition and Consumer Act 2010 (Cth) sch 2 s 18(1) || This subsection prohibits a person from engaging in misleading or deceptive conduct in trade or commerce.\n || UNSURE\nCompetition and Consumer Act 2010 (Cth) sch 2 s 29(1)(a) || This provision prohibits false or misleading representations about the standard, quality, value, grade, composition, style or model of goods.\n || UNSURE\nCompetition and Consumer Act 2010 (Cth) sch 2 s 29(1)(i) || This provision prohibits false or misleading representations concerning the price of goods or services.\n || UNSURE\nCompetition and Consumer Act 2010 (Cth) sch 2 s 236(1) || This subsection entitles a person who suffers loss or damage from a contravention to recover damages.\n || UNSURE\nCompetition and Consumer Act 2010 (Cth) sch 2 s 243(1)(a) || This provision empowers a court to declare a contract, or part of it, void.\n || UNSURE   \nAdvertising Council Australia\n+ 4"
+  },
+  {
+   "id": "q03",
+   "at": "2027-01-02T11:23:08.323Z",
+   "mode": "Gemini 自动 临时 有来源标记",
+   "pages": 25,
+   "seconds": 9,
+   "text": "根据澳大利亚《2001年公司法》（Corporations Act 2001 (Cth)）第 180(1) 条，董事的谨慎勤勉义务要求其以处于相同职位、承担相同职责、面临相同处境的理性人所会行使的谨慎与勤勉程度行使权力并履行职责（采客观标准，涵盖监督与决策）。\n   \nDSA Law\n\n第 180(2) 条的经营判断规则（仅针对第 180(1) 条及对应的普通法/衡平法义务提供安全港，不豁免其他义务）需满足四项条件：\n   \nAICD\n\n出于善意并为适当目的作出经营判断；\n   \nAICD\n\n对判断标的没有重大个人利益；\n   \nDSA Law\n\n在合理范围内就判断标的充分知情；\n   \nAICD\n\n合理相信该判断符合公司最佳利益。\n   \nDSA Law\n\nCorporations Act 2001 (Cth) s 180(1) || This subsection imposes the statutory duty on directors and officers to exercise care and diligence objectively.\n || UNSURE\nCorporations Act 2001 (Cth) s 180(2)(a) || This paragraph requires a business judgment to be made in good faith for a proper purpose.\n || UNSURE\nCorporations Act 2001 (Cth) s 180(2)(b) || This paragraph requires the director not to have a material personal interest in the subject matter.\n || UNSURE\nCorporations Act 2001 (Cth) s 180(2)(c) || This paragraph requires the director to inform themselves reasonably about the subject matter of the judgment.\n || UNSURE\nCorporations Act 2001 (Cth) s 180(2)(d) || This paragraph requires the director to rationally believe that the judgment is in the best interests of the corporation.\n || UNSURE   \nAddisons\n+ 3"
+  },
+  {
+   "id": "q04",
+   "at": "2027-01-02T11:27:10.309Z",
+   "mode": "Gemini 自动 临时 有来源标记",
+   "pages": 13,
+   "seconds": 8,
+   "text": "根据澳大利亚联邦《2001年公司法》（Corporations Act 2001 (Cth)）第 2F.1 部，小股东受到大股东压迫时，可依据第 232 条认定存在压迫、不公平损害或不公平歧视（或违背全体成员利益的事务安排、决议或作为/不作为），并依第 233 条请求法院作出广泛救济（如收购股份、修改章程、禁令或清盘）。若侵害主要针对公司本身，也可在法院许可下依第 236–237 条提起派生诉讼。\n   \nBartier Perry\n\n依第 234 条，有资格申请的人包括：现任成员；因退股或丧失成员资格相关情形而申请的前成员；已从成员名册除名或有权登记为成员者；因遗嘱或法律实施取得股份者；以及经 ASIC 调查后由 ASIC 指定的适当人选。\n   \nBartier Perry\n\nCorporations Act 2001 (Cth) s 232(1)(a) || It sets out the grounds on which the Court may make an order for oppressive or unfairly prejudicial conduct.\n || UNSURE\nCorporations Act 2001 (Cth) s 233(1)(d) || It empowers the Court to order the purchase of shares by any member in the company.\n || UNSURE\nCorporations Act 2001 (Cth) s 233(1)(a) || It empowers the Court to order that the company be wound up as a remedy for oppression.\n || UNSURE\nCorporations Act 2001 (Cth) s 234(a)(i) || It specifies that a current member of the company has standing to apply for an order.\n || UNSURE\nCorporations Act 2001 (Cth) s 234(e) || It allows a person whom ASIC thinks appropriate after an investigation to apply for an order.\n || UNSURE   \nLaw Quarter\n+ 4"
+  },
+  {
+   "id": "q05",
+   "at": "2027-01-02T11:27:38.451Z",
+   "mode": "Gemini 自动 临时 有来源标记",
+   "pages": 9,
+   "seconds": 8,
+   "text": "在澳大利亚联邦《2009年公平工作法》（Fair Work Act 2009 (Cth)）下，员工被解雇后申请不公平解雇（向公平工作委员会 Fair Work Commission 提交）需满足：已实际被解雇；完成最低雇佣期限（通常为 6 个月，小型企业为 12 个月）；且属于受现代裁定（award）或企业协议保护，或年收入低于高收入门槛（2026年7月1日起为 190,100 澳元）；此外解雇须非真正裁员或符合小型企业解雇守则。申请期限为解雇生效后的 21 个自然日 内；逾期仅在“特殊情况”下可获准延期。\n   \nArtificer Legal\n\nFair Work Act 2009 (Cth) s 382(a) || This provision requires that a person has been dismissed before becoming protected from unfair dismissal. || UNSURE\nFair Work Act 2009 (Cth) s 382(b)(i) || This provision covers employees who are covered by a modern award for unfair dismissal eligibility.\n || UNSURE\nFair Work Act 2009 (Cth) s 383(a) || This provision sets the minimum employment period at one year for small business employers.\n || UNSURE\nFair Work Act 2009 (Cth) s 385(b) || This provision states that a dismissal is unfair if it was harsh, unjust or unreasonable.\n || UNSURE\nFair Work Act 2009 (Cth) s 394(2)(a) || This provision requires an unfair dismissal application to be made within 21 days after the dismissal took effect.\n || UNSURE   \nArtificer Legal\n+ 3"
+  },
+  {
+   "id": "q06",
+   "at": "2027-01-02T11:29:48.812Z",
+   "mode": "Gemini 自动 临时 有来源标记",
+   "pages": 14,
+   "seconds": 109,
+   "text": "根据《1968年版权法》（联邦）（Copyright Act 1968 (Cth)），学生为研究或学习复制他人作品，须满足公平处理（fair dealing）才不侵权。核心条件包括：\n   \nFederal Register of Legislation\n\n目的真实：复制须出于研究或学习，而非变相商用或替他人分发。\n\n处理公平：综合考量复制目的与性质、作品性质、能否以合理价格及时购得、对潜在市场或价值的影响，以及所复制部分的量与实质性。\n\n数量限制：文学作品等通常适用“合理部分”法定参考线（如不超过10%字数或一章），超出则需个案证明公平。\n\nUniversity of Tasmania\n+ 2\n\nCopyright Act 1968 (Cth) s 40(1) || A fair dealing with a literary, dramatic, musical or artistic work for research or study does not infringe copyright.\n || UNSURE\nCopyright Act 1968 (Cth) s 40(2)(a) || Courts must consider the purpose and character of the dealing when assessing fairness.\n || UNSURE\nCopyright Act 1968 (Cth) s 40(2)(d) || Courts must consider the effect of the dealing upon the potential market for or value of the work.\n || UNSURE\nCopyright Act 1968 (Cth) s 103C(1) || A fair dealing with an audio-visual item for research or study does not infringe copyright.\n || UNSURE   \nFederal Register of Legislation\n+ 2"
+  },
+  {
+   "id": "q07",
+   "at": "2027-01-02T11:30:17.633Z",
+   "mode": "Gemini 自动 临时 有来源标记",
+   "pages": 12,
+   "seconds": 8,
+   "text": "根据澳大利亚联邦《1995年商标法》（Trade Marks Act 1995 (Cth)），在未经授权情况下作为商标使用与注册商标实质相同或具欺骗性相似的标志即构成侵权：涵盖相同商品/服务（s 120(1)）、类似商品/服务且易生混淆（s 120(2)），以及驰名商标在无关商品/服务上使用且可能损害其利益（s 120(3)）。\n   \nDundas Lawyers\n\n主要抗辩包括：善意使用姓名、商业名称、特征/用途说明或比较广告（s 122(1)）；登记限制或免责声明范围外的行为（s 122(2)）；平行进口（s 123 / s 122A）；以及在先持续使用（s 124）。\n   \nLegalVision\n\nTrade Marks Act 1995 (Cth) s 120(1) || This subsection establishes infringement when a person uses a substantially identical or deceptively similar sign as a trade mark for registered goods or services.\n || UNSURE\nTrade Marks Act 1995 (Cth) s 120(2) || This subsection establishes infringement when a sign is used on similar goods or closely related services in a way likely to deceive or confuse.\n || UNSURE\nTrade Marks Act 1995 (Cth) s 122(1)(a) || This paragraph provides a defence where a person uses their own name, business name, or predecessor's name in good faith.\n || UNSURE\nTrade Marks Act 1995 (Cth) s 124(1) || This subsection protects prior continuous use of a trade mark before the priority date or registration.\n || UNSURE   \nCooper Grace Ward\n+ 3"
+  },
+  {
+   "id": "q08",
+   "at": "2027-01-02T11:48:59.890Z",
+   "mode": "Gemini 自动 临时 有来源标记",
+   "pages": 9,
+   "seconds": 8,
+   "text": "在澳大利亚联邦法下，一项发明获得标准专利需满足核心可专利性条件：属于可制造方式（manner of manufacture）、具有新颖性（novelty）、具备创造性步骤（inventive step）、具有实用性（useful），且在优先权日前未被专利权人或其授权方在专利区内秘密使用（secret use）；同时说明书须符合充分公开、清楚及支持等法定要求，且不落入排除客体（如人类及生成过程）。标准专利保护期通常为自专利申请日起 20 年（特定药品可依规定申请延长）。\n   \nArtificer Legal\n\nPatents Act 1990 (Cth) s 18(1)(a) || This provision requires a patentable invention, so far as claimed in any claim, to be a manner of manufacture. || UNSURE\nPatents Act 1990 (Cth) s 18(1)(b)(i) || This provision requires the claimed invention to be novel when compared with the prior art base.\n || UNSURE\nPatents Act 1990 (Cth) s 18(1)(b)(ii) || This provision requires the claimed invention to involve an inventive step when compared with the prior art base.\n || UNSURE\nPatents Act 1990 (Cth) s 18(1)(c) || This provision requires the claimed invention to be useful.\n || UNSURE\nPatents Act 1990 (Cth) s 67 || This provision sets the term of a standard patent at 20 years from the date of the patent.\n || UNSURE   \nArtificer Legal\n+ 3"
+  },
+  {
+   "id": "q09",
+   "at": "2027-01-02T11:49:29.606Z",
+   "mode": "Gemini 自动 临时 有来源标记",
+   "pages": 11,
+   "seconds": 9,
+   "text": "在澳大利亚联邦法下，性骚扰通常指不受欢迎的性挑逗、索取性好处或其他具有性性质的不受欢迎行为，且在综合考虑所有情况下，理性人会预料受害者可能感到冒犯、羞辱或恐吓（单次行为亦可构成）。\n   \nSexual Harassment Australia\n\n雇主在预防工作场所性骚扰方面负有积极义务（positive duty），须在尽可能范围内采取合理且相称的预防措施，消除工作场所性骚扰、基于性别的骚扰、性别歧视、敌意工作环境及受害化行为，而不能仅在投诉发生后被动应对。雇主还须承担替代责任，除非能证明已采取一切合理步骤防止相关行为。\n   \nAustralian Human Rights Commission\n\nSex Discrimination Act 1984 (Cth) s 28A(1) || This subsection defines sexual harassment as an unwelcome sexual advance, request for sexual favours, or other unwelcome conduct of a sexual nature.\n || UNSURE\nSex Discrimination Act 1984 (Cth) s 47C(1) || This subsection imposes a positive duty on persons and businesses to take reasonable and proportionate measures to eliminate specified unlawful conduct.\n || UNSURE\nSex Discrimination Act 1984 (Cth) s 106(1) || This subsection makes an employer or principal vicariously liable for unlawful acts done by an employee or agent unless reasonable steps were taken. || UNSURE\nFair Work Act 2009 (Cth) s 527D(1) || This subsection prohibits a person from sexually harassing another person in connection with work.\n || UNSURE   \nPractical Law - Thomson Reuters\n+ 2"
+  },
+  {
+   "id": "q10",
+   "at": "2027-01-02T11:51:44.974Z",
+   "mode": "Gemini 自动 临时 有来源标记",
+   "pages": 23,
+   "seconds": 114,
+   "text": "联邦法院审理民事案件时，传闻证据（hearsay）原则上不得采纳（须符合法定例外方可采纳，且通常需满足通知等程序要求）。\n   \nCriminal Law Survival Kit\n\n主要例外包括：\n\n非传闻目的相关证据：用于传闻以外目的时可作为传闻例外采纳。\n\n民事一手传闻（陈述人不可得）：陈述人无法作证时，感知其陈述的人的证言或载有陈述的文件可采纳。\n   \nCriminal Law Survival Kit\n\n民事一手传闻（陈述人可得）：\n若传唤陈述人会导致过度费用、延误或不合理，可采纳。\n   \nCriminal Law Survival Kit\n+ 1\n\n商业记录、承认（admissions）及中间程序（interlocutory proceedings）等其他例外。\n   \nCriminal CPD\n\nEvidence Act 1995 (Cth) s 59(1) || The provision establishes the general hearsay rule excluding previous representations used to prove an asserted fact.\n || Evidence of a previous representation made by a person is not admissible to prove the existence of a fact that the person intended to assert by the representation.\n\nEvidence Act 1995 (Cth) s 60(1) || The subsection creates a hearsay exception for evidence relevant for a non-hearsay purpose.\n || UNSURE\nEvidence Act 1995 (Cth) s 63(2)(a) || The paragraph removes the hearsay rule in civil proceedings for first-hand oral hearsay when the maker is unavailable.\n || evidence of the representation that is given by a person who saw, heard or otherwise perceived the representation being made, or\n\nEvidence Act 1995 (Cth) s 64(2)(a) || The paragraph permits first-hand hearsay in civil proceedings when the maker is available if calling them causes undue burden.\n || evidence of the representation that is given by a person who saw, heard or otherwise perceived the representation being made, or\n\nEvidence Act 1995 (Cth) s 69(2) || The subsection sets personal-knowledge requirements for the business records exception to the hearsay rule.\n || UNSURE   \nCriminal Law Survival Kit\n+ 6"
+  }
+ ]
+}
