@@ -26,8 +26,12 @@ const open = { "access-control-allow-origin": "*", "access-control-allow-headers
 
 const toPeer = (sent) => sent.filter(({ url }) => url.startsWith(PEER)).map(({ url }) => url.slice(PEER.length));
 
-async function begin() {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+// RECORD=1 also films the first visit, at a pace that a person can follow.
+const FILM = Boolean(process.env.RECORD);
+const pause = (page, ms) => FILM && page.waitForTimeout(ms);
+
+async function begin(film = false) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...(film && { recordVideo: { dir: folder, size: { width: 1280, height: 800 } } }) });
   if (process.env.STAND_IN) await (await import(process.env.STAND_IN)).default(context);
   const page = await context.newPage();
   const sent = [];
@@ -39,13 +43,15 @@ async function begin() {
 
 /** The call itself: press the button, answer the card, read what comes back. */
 async function call(answer) {
-  const { context, page, sent, problems } = await begin();
+  const { context, page, sent, problems } = await begin(FILM && answer === "allow");
   await page.goto(HELPER);
+  await pause(page, 2500);
   await page.click("#ask");
   await page.waitForSelector("#consent[open]");
   const asked = (await page.locator("#consent").innerText()).replace(/\s+/g, " ");
   const before = toPeer(sent).length;
   await page.screenshot({ path: `${folder}/partner-asks.jpg`, type: "jpeg", quality: 80 });
+  await pause(page, 3500);
   await page.click(`#consent button[value="${answer}"]`);
   await page.waitForFunction(() => !document.querySelector("#answer").hidden || /not been checked/.test(document.querySelector("#status").textContent), null, { timeout: 90000 });
   const result = {
@@ -54,7 +60,10 @@ async function call(answer) {
     steps: await page.locator("#log li").allInnerTexts(), register: sent.filter(({ url }) => /api\.prod\.legislation/.test(url)).length, model: sent.filter(({ url }) => /otari/.test(url)).length,
   };
   await page.screenshot({ path: `${folder}/partner-${answer}.jpg`, type: "jpeg", quality: 80, fullPage: true });
+  if (answer === "allow") for (let down = 0; FILM && down < 12; down += 1) { await pause(page, 900); await page.mouse.wheel(0, 130); }
+  await pause(page, 2000);
   await context.close();
+  if (FILM && answer === "allow") await page.video().saveAs(`${folder}/partner.webm`);
   return result;
 }
 
