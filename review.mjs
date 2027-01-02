@@ -29,13 +29,13 @@ async function think(messages, format) {
 }
 /** What a person would see: the text in the window, and what can be pressed or filled there. */
 const see = (page) => page.evaluate(() => {
-  const inWindow = (node) => { const box = node.getBoundingClientRect(); return box.width > 1 && box.height > 1 && box.bottom > 0 && box.top < innerHeight && getComputedStyle(node).visibility !== "hidden"; };
+  const inWindow = (node) => { const box = node.getBoundingClientRect(); return box.width > 1 && box.height > 1 && box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth && getComputedStyle(node).visibility !== "hidden"; };
   document.querySelectorAll("[data-n]").forEach((node) => node.removeAttribute("data-n"));
   const items = [...document.querySelectorAll("a[href],button,input,textarea,select,summary")].filter((node) => inWindow(node) && !node.disabled).slice(0, 45).map((node, i) => {
     node.dataset.n = i + 1;
     const label = (node.labels?.[0]?.innerText || node.getAttribute("aria-label") || node.innerText || node.placeholder || node.name || "").replace(/\s+/g, " ").trim().slice(0, 90);
     const kind = node.tagName === "A" ? "link" : node.tagName === "SELECT" ? `menu [${[...node.options].map((option) => option.text).join(" / ").slice(0, 120)}]` : node.tagName === "TEXTAREA" || /^(text|date|search|)$/.test(node.type) ? "box" : node.type === "radio" || node.type === "checkbox" ? `${node.type}${node.checked ? " (on)" : ""}` : "button";
-    return `${i + 1}. ${kind}: ${label}${/box/.test(kind) && node.value ? ` = "${node.value.slice(0, 160)}"` : ""}`;
+    return `${i + 1}. ${kind}: ${label}${kind === "box" && node.value ? ` = "${node.value.slice(0, 160)}"` : ""}`;
   });
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let text = ""; let last = null;
   while (walk.nextNode()) { const node = walk.currentNode; const parent = node.parentElement; if (!node.data.trim() || !parent || parent.closest("script,style,option,[hidden]") || !inWindow(parent)) continue; const range = document.createRange(); range.selectNode(node); const box = range.getBoundingClientRect(); if (box.bottom < 0 || box.top > innerHeight) continue; const block = parent.closest("p,li,div,h1,h2,h3,dt,dd,label,button,td"); text += `${block !== last ? "\n" : ""}${node.data.replace(/\s+/g, " ")}`; last = block; }
@@ -48,9 +48,9 @@ for (const task of TASKS.slice(FROM, FROM + COUNT)) for (const [p, person] of PE
   const context = await browser.newContext({ viewport: person.phone ? { width: 390, height: 844 } : { width: 1280, height: 900 } });
   try {
     const page = await context.newPage(); page.setDefaultTimeout(15000);
-    await page.route("https://api.prod.legislation.gov.au/**", async (route) => { const url = route.request().url(); if (!kept.has(url)) { const reply = await fetch(url, { signal: AbortSignal.timeout(60000) }); kept.set(url, { status: reply.status, body: Buffer.from(await reply.arrayBuffer()), headers: { "access-control-allow-origin": "*", "content-type": reply.headers.get("content-type") || "application/octet-stream" } }); } await route.fulfill(kept.get(url)); });
+    await page.route("https://api.prod.legislation.gov.au/**", async (route) => { try { const url = route.request().url(); if (!kept.has(url)) { const reply = await fetch(url, { signal: AbortSignal.timeout(60000) }); kept.set(url, { status: reply.status, body: Buffer.from(await reply.arrayBuffer()), headers: { "access-control-allow-origin": "*", "content-type": reply.headers.get("content-type") || "application/octet-stream" } }); } await route.fulfill(kept.get(url)); } catch { await route.abort().catch(() => {}); } });
     await page.goto(SITES[site]); await page.waitForTimeout(1500);
-    const system = `You are ${person.who}. You are using a website you have never seen, on a ${person.phone ? "phone" : "laptop"}. Work like a real user: one action at a time. Each turn you see the text in the window and a numbered list of things you can press or fill.\nActions: click (id), type (id and text; replaces what is in the box), choose (id of a menu and the option's text), scroll_down, scroll_up, answer (text; ends the task). Use id 0 when no id is needed. Put only what you would really type in text. Answer only from what the site shows.`;
+    const system = `You are ${person.who}. You are using a website you have never seen, on a ${person.phone ? "phone" : "laptop"}. Work like a real user: one action at a time. Each turn you see the text in the window and a numbered list of things you can press or fill.\nActions: click (id of a button, link, radio or checkbox), type (id of a box, and the text, which replaces what is in the box), choose (id of a menu, and the option's text), scroll_down, scroll_up, answer (text; ends the task). Use id 0 when no id is needed. Put only what you would really type in text. Answer only from what the site shows.`;
     const history = []; let answer = "";
     for (let step = 0; step < 12; step += 1) {
       const view = await see(page);
@@ -59,12 +59,15 @@ for (const task of TASKS.slice(FROM, FROM + COUNT)) for (const [p, person] of PE
       out.steps += 1; out.path.push(`${move.action}${move.id ? ` ${move.id}` : ""}`);
       const name = view.items[move.id - 1]?.replace(/ = ".*/, "") || `number ${move.id}`;
       if (move.action === "answer") { answer = move.text; break; }
+      const item = view.items[move.id - 1] || ""; const isBox = /^\d+\. box/.test(item); const isMenu = /^\d+\. menu/.test(item);
       try {
         const target = page.locator(`[data-n="${move.id}"]`);
-        if (move.action === "click") { await target.click({ timeout: 4000 }); history.push(`- pressed ${name}`); await page.waitForFunction(() => !document.querySelector("#check-button")?.disabled, null, { timeout: 60000 }).catch(() => {}); await page.waitForTimeout(700); }
+        if (move.action.startsWith("scroll")) { out.scrolls += 1; await page.evaluate((down) => scrollBy(0, (down ? 0.8 : -0.8) * innerHeight), move.action === "scroll_down"); history.push(`- ${move.action.replace("_", "ed ")}`); await page.waitForTimeout(150); }
+        else if (!item) { history.push(`- there is nothing numbered ${move.id}`); out.slips = (out.slips || 0) + 1; }
+        else if (move.action === "choose" && isMenu) { await target.selectOption({ label: move.text }, { timeout: 4000 }); history.push(`- chose ${move.text} in ${name}`); }
+        else if (move.action === "type" && !isBox) { history.push(`- ${name} is not a box to type in. The boxes are ${view.items.filter((each) => /^\d+\. box/.test(each)).map((each) => each.replace(/ = ".*/, "")).join("; ") || "not in this window"}`); out.slips = (out.slips || 0) + 1; }
         else if (move.action === "type") { await target.fill(move.text.slice(0, 1500), { timeout: 4000 }); history.push(`- typed "${move.text.slice(0, 80)}" in ${name}`); }
-        else if (move.action === "choose") { await target.selectOption({ label: move.text }, { timeout: 4000 }); history.push(`- chose ${move.text} in ${name}`); }
-        else { out.scrolls += 1; await page.evaluate((down) => scrollBy(0, (down ? 0.8 : -0.8) * innerHeight), move.action === "scroll_down"); history.push(`- ${move.action.replace("_", "ed ").replace("scrolled ", "scrolled ")}`); await page.waitForTimeout(150); }
+        else { await target.click({ timeout: 4000 }); history.push(`- pressed ${name}`); await page.waitForFunction(() => !document.querySelector("#check-button")?.disabled, null, { timeout: 60000 }).catch(() => {}); await page.waitForTimeout(700); }
       } catch (error) { history.push(`- tried to ${move.action} ${name}, but it did not work`); out.slips = (out.slips || 0) + 1; }
     }
     out.answer = answer.slice(0, 400);
