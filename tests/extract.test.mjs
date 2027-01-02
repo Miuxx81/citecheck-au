@@ -151,7 +151,7 @@ test("italics in the text around the citations raise no advice on the citations"
   const { sources } = resolve(readFootnotes("An entity must act (Privacy Act 1988 (Cth) s 13G).\n\n*This is general information only.*"), names);
   assert.deepEqual(sources[0].form.issues, []);
 });
-test("a definition is not offered as the closer provision for a duty", () => {
-  const act = parseAct([{ path: "a", html: '<p class="ActHead5">10  Annual turnover</p><p class="subsection">(1) The annual turnover of an entity is the amount notified to the Commissioner.</p><p class="ActHead5">20  Notice</p><p class="subsection">(1) An entity must notify the Commissioner as soon as practicable.</p><p class="ActHead5">30  Forms</p><p class="subsection">(1) A form is approved in writing.</p>' }]);
+test("a definition, a note or a guide is not offered as the closer provision for a duty", () => {
+  const act = parseAct([{ path: "a", html: '<p class="ActHead5">10  Annual turnover</p><p class="subsection">(1) The annual turnover of an entity is the amount notified to the Commissioner.</p><p class="ActHead5">20  Notice</p><p class="subsection">(1) An entity must notify the Commissioner as soon as practicable.</p><p class="ActHead5">30  Forms</p><p class="subsection">(1) A form is approved in writing.</p><p class="notetext">Note: An entity must notify the Commissioner of each form.</p><p class="ActHead5">40  Guide to this Part</p><p class="subsection">(1) An entity must notify the Commissioner.</p>' }]);
   assert.deepEqual(closest("An entity must notify the Commissioner within 72 hours", act).map(({ pin }) => pin), ["s 20(1)"]);
 });

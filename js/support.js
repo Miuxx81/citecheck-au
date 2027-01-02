@@ -137,11 +137,13 @@ const clip = (text, most = 110) => (text.length > most ? `${text.slice(0, most -
 const listed = (words, most) => words.slice(0, most).map((word) => `“${clip(word)}”`).join(", ");
 
 /** Every rule of the Act with its words, made once. rare() weighs a word by how seldom the Act uses it. */
+const GUIDE = /^(?:Guide to|(?:Simplified )?outline of|Overview of|What this (?:Part|Division|Chapter) is about)/i;
 const INDEXES = new WeakMap();
 export function indexOf(act) {
   if (!INDEXES.has(act)) {
     const seen = new Map();
-    const rules = act.provisions.filter((provision) => !provision.covering).flatMap(units).map((unit) => ({ ...unit, text: textOf(unit.lines), terms: contentTerms(textOf(unit.lines)) }));
+    // Notes, guides and outlines explain the law. They are no rule to cite.
+    const rules = act.provisions.filter(({ covering, heading }) => !covering && !GUIDE.test(heading)).flatMap(units).map((unit) => { const text = textOf(unit.lines.filter((line) => line.kind !== "note" && !/^Note(?: \d+)?:/.test(line.text))); return { ...unit, text, terms: contentTerms(text) }; });
     for (const { terms } of rules) for (const term of terms.keys()) seen.set(term, (seen.get(term) || 0) + 1);
     INDEXES.set(act, { rules, rare: (term) => Math.log(1 + rules.length / (1 + (seen.get(term) || 0))) });
   }
@@ -290,7 +292,7 @@ function findElsewhere(act, { claim, quotes, terms, share = 0, skip = [] }) {
   const states = hasForce(claim);
   const found = [];
   for (const rule of rules) {
-    if (quotes.length) { if (quotes.every((quote) => quoteAppears(quote, rule.text))) found.push({ rule, score: 2 }); continue; }
+    if (quotes.length) { if (quotes.every((quote) => quoteAppears(quote, textOf(rule.lines)))) found.push({ rule, score: 2 }); continue; }
     if (terms.size < 3) break;
     const fit = overlap(terms, rule.terms, rare);
     if (fit < 0.6 || rule.lines.every((line) => shown.has(`${line.label}${line.text}`))) continue;
