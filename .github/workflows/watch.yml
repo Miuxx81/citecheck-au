@@ -26,3 +26,5 @@ jobs:
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
           sleep 240
           look
+      # The same call from another origin: Essay Helper on this machine, CiteCheck AU on the web.
+      - run: node scripts/partner_live.mjs || (sleep 60 && node scripts/partner_live.mjs)
