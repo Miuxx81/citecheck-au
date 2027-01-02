@@ -1,7 +1,7 @@
 # Side branch. data/rules.json holds the names of regulations and rules in force, read from the
 # Register's API on 3 January 2027 in 50 requests. Started by hand only.
 name: verdict
-on: workflow_dispatch
+on: { workflow_dispatch: {}, push: { branches: [verdict] } }
 permissions: { contents: read }
 jobs:
   names:
