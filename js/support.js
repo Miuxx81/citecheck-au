@@ -20,7 +20,9 @@ export const NUMBER_WORDS = { ...SMALL, ...TENS };
 for (const [tens, value] of Object.entries(TENS)) {
   for (const [unit, small] of Object.entries(SMALL)) if (small < 10) NUMBER_WORDS[`${tens}-${unit}`] = value + small;
 }
-const MEASURE = "business days?|working days?|calendar days?|hours?|days?|weeks?|months?|years?|penalty units?|per cent|percent|%|members?|employees?|persons?|senators?|judges?|justices?";
+const MEASURE = "business days?|working days?|calendar days?|hours?|days?|weeks?|months?|years?|penalty units?|per cent|percent|%|members?|employees?|persons?|senators?|judges?|justices?|times";
+// "Treble damages" and "twice the value" are figures too.
+const MULTIPLES = [[/\b(?:twice|doubled?(?= (?:the|damages|compensation|amount|value|penalt\w+)\b))/g, "2 times"], [/\b(?:thrice|(?:trebled?|tripled?)(?= (?:the|damages|compensation|amount|value|penalt\w+)\b))/g, "3 times"]];
 
 // Read with their number, not as words.
 const COUNTED = /^(hours?|days?|weeks?|months?|years?|million|billion|percent)$/;
@@ -101,7 +103,7 @@ export function quoteAppears(quote, text) {
 
 /** Amounts and periods that a claim states: "72 hours", "$50 million", "thirty days". */
 export function readNumbers(text) {
-  const source = normalise(text)
+  const source = MULTIPLES.reduce((all, [pattern, figure]) => all.replace(pattern, figure), normalise(text))
     .replace(/\b(?:ss?|sections?|sub-?s(?:ections?)?|pts?|parts?|divs?|divisions?|sch|schedules?|cls?|clauses?|regs?|regulations?|rr?|rules?|arts?|articles?|chapters?|principles?|apps?|items?|paragraphs?|no\.?)\s*\d+[a-z]*(?:\([0-9a-z]+\))*(?:\s*(?:-|,|and|or|to)\s*\d+[a-z]*(?:\([0-9a-z]+\))*)*/g, " ")
     .replace(/\b(?:act|regulations?|rules?|code)\s+(?:18|19|20)\d\d\b/g, " ");
   const found = [];

@@ -66,3 +66,13 @@ test("quotations: exact words, ellipses and marked changes only", () => {
   assert.ok(!quoteAppears("prepare a statement … the entity must", law), "order matters");
   assert.ok(!quoteAppears("pare a statement", law), "whole words only");
 });
+
+test("a multiple that the provision does not have is a missing figure", async () => {
+  const { check } = setUp();
+  for (const claim of ["A claimant may recover three times the amount of the loss or damage.", "A claimant may recover treble damages.", "A claimant may recover twice the amount of the loss or damage."]) {
+    const { verdict } = await check("Competition and Consumer Act 2010 (Cth) sch 2 s 236(1)", claim);
+    assert.equal(verdict.code, "no_basis", claim);
+    assert.equal(verdict.basis, "figure missing", claim);
+  }
+  assert.notEqual((await check("Competition and Consumer Act 2010 (Cth) sch 2 s 236(1)", "The claimant may recover the amount of the loss or damage.")).verdict.code, "no_basis");
+});
