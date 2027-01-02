@@ -24,10 +24,9 @@ const names = {};
 let seen = 0;
 for (let skip = 0; ; ) {
   const page = await ask(skip, size);
-  if (skip === 0 && page.length < size) size = page.length;
-  seen += page.length; skip += page.length;
+  seen += page.length; skip += size;
   for (const { id, name } of page) if (/\b(?:Regulations?|Rules)\b/.test(name) && !/\b(?:Amendments?|Amending|Repeals?)\b/i.test(name)) names[name] = id;
-  if (page.length < size) break;
+  if (!page.length) break;
 }
 console.log(`${seen} instruments in force, ${Object.keys(names).length} names of regulations and rules, ${asked} requests`);
 console.log("LIST"); const all = gzipSync(JSON.stringify(names)).toString("base64"); for (let at = 0; at < all.length; at += 4000) console.log(all.slice(at, at + 4000)); console.log("END");
