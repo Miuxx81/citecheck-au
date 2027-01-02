@@ -189,6 +189,7 @@ export class App {
     const waiting = setTimeout(() => say("Reading the Register…"), 150);
     try {
       App.list = App.isList() || jobs.length > 1;
+      Object.assign(App, { jobs, asAt });
       App.filter = {};
       if (App.list) {
         // Each result is shown as soon as it is made, in its place.
@@ -319,7 +320,7 @@ export class App {
       if (narrowed) group.open = true;
     }
     const wanted = () => items.filter((item) => visible.has(item.id));
-    const bar = summary(items.map((item) => item.report), App.remarks || [], { filter, total: App.total, text: App.text, onFilter: App.narrow, exportCsv: () => App.exportCsv(wanted()), exportReport: () => saveReport(wanted()) });
+    const bar = summary(items.map((item) => item.report), App.remarks || [], { filter, total: App.total, text: App.text, onFilter: App.narrow, onRetry: () => App.run(App.jobs, App.asAt), exportCsv: () => App.exportCsv(wanted()), exportReport: () => saveReport(wanted()) });
     if (box.firstElementChild?.matches(".summary")) box.firstElementChild.replaceWith(bar); else box.prepend(bar);
     if (key) $(`.chip[data-filter="${key}"]`)?.focus({ preventScroll: true });
     if (!box.querySelector(":scope > .scope-note")) box.append(scopeNote(App.text));
@@ -392,7 +393,8 @@ export class App {
     };
     const cite = () => (form.runs?.length ? [written(form.runs), ending(form.runs)] : [input.citation, "."]);
     const fixes = form.issues.filter((issue) => issue.level === "fix");
-    const closer = elsewhere.map((found) => App.closer(found, item.report));
+    // The closest is shown in full, and any other by its name.
+    const closer = elsewhere.length > 0 && [App.closer(elsewhere[0], item.report), elsewhere.length > 1 && el("p", { class: "also" }, el("span", { class: "hint" }, "Similar words: "), elsewhere.slice(1).map((found) => [App.goTo(found, item.report, `${found.pin} ${found.heading}`, { class: "plain" }), " "]))];
     return el("article", { class: "finding sheet", "data-verdict": verdict.code, "aria-label": `${number}: ${verdict.label}` },
       el("header", { class: "line-up" }, el("span", { class: "number" }, `[${number}]`), VERDICTS[verdict.code] && scale(verdict.code), el("h2", { class: "stamp" }, verdict.label)),
       el("p", { class: "because" }, first),
@@ -426,10 +428,16 @@ export class App {
     return el("p", { class: `line ${kind}${opening ? " opening" : ""}`, style: `--depth: ${Math.min(Math.max(path.length, kind === "text" ? 1 : 0), 4)}` }, label && el("span", { class: "label" }, label), el("span", {}, marked(text, ranges)));
   }
 
-  static closer({ pin, heading, text, exact }, { input, form, repeats }) {
+  /** A button that checks the same proposition against another provision of the law cited. */
+  static goTo({ pin }, { input, form, repeats }, label, style = {}) {
     const law = (repeats?.stands || form.core || "").replace(/\*/g, "").match(/^.*?\(Cth\)|^(?:Australian |Commonwealth )?Constitution/)?.[0];
+    return law ? button(label, () => { App.fill({ claim: input.claim, citation: `${law} ${pin}`, asAt: input.asAt }); App.submit(); }, style) : label;
+  }
+
+  static closer(found, report) {
+    const { pin, heading, text, exact } = found;
     return el("figure", { class: "closer" }, el("figcaption", {}, el("span", { class: "exhibit" }, exact ? "Quotation found at" : "Closer provision"), el("strong", {}, `${pin} ${heading}`)), el("blockquote", { class: "law" }, text),
-      law && button(`Check ${pin}`, () => { App.fill({ claim: input.claim, citation: `${law} ${pin}`, asAt: input.asAt }); App.submit(); }));
+      App.goTo(found, report, `Check ${pin}`));
   }
 
   // A person's decision

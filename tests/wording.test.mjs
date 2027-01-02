@@ -77,6 +77,6 @@ test("the sample essay on the first screen is what the checker finds", async () 
     const report = reports.find(({ input }) => input.citation.startsWith(cite) && input.claim === claim);
     assert.equal(report?.verdict.code, code, claim);
     const evidence = `${report.verdict.reasons.join(" ")} ${report.location?.heading || ""} ${report.elsewhere.map(({ pin }) => pin).join(" ")}`;
-    for (const words of found.match(/“[^”]+”|sch 2 s 18\(1\)|no such Act|meetings/g)) assert.match(evidence, new RegExp(words === "no such Act" ? "^No title" : words.replace(/[“”]/g, "").replace(/[()]/g, "\\$&"), "i"), words);
+    for (const words of found.match(/“[^”]+”|sch 2 s 18\(1\)|No Act of this name|meetings/g)) assert.match(evidence, new RegExp(words === "No Act of this name" ? "^No title" : words.replace(/[“”]/g, "").replace(/[()]/g, "\\$&"), "i"), words);
   }
 });

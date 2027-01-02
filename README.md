@@ -154,6 +154,7 @@ node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 | `runtime/` | The contest's browser runtime, unchanged |
 | `data/titles.js` | Names of Acts in force, and names that Acts used to have, with their identifiers, from the Register. Its own search for a name takes from one second to half a minute |
 | `tests/evaluation/` | The labelled claims, and the test that breaks real sentences |
+| `scripts/smoke.mjs`, `.github/workflows/watch.yml` | Opens the published site six times a day, builds it again when it is at fault, and reports when that does not help |
 | `scripts/browser_live.mjs`, `scripts/model_live.mjs` | The page in Chrome on live data, and its agents on a real model |
 | `scripts/stop_tests.sh`, `.claude/settings.json` | Runs the tests before Claude Code stops, and sends it back when they fail |
 

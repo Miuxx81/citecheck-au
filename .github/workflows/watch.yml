@@ -1,0 +1,28 @@
+# Opens the published site six times a day. If it is at fault, it is built again and opened again.
+# A run that still fails is reported to the owner by email. The Register being down is not a fault
+# of the site: the page then says "Cannot verify", and the run passes with a warning.
+name: watch
+on:
+  schedule:
+    - cron: "23 1,5,9,13,17,21 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save playwright-core@1
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          look() { code=0; node scripts/smoke.mjs || code=$?; if [ $code = 2 ]; then echo "::warning::The Register does not answer."; code=0; fi; return $code; }
+          look && exit 0
+          sleep 60
+          look && exit 0
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          sleep 240
+          look

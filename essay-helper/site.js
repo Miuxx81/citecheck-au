@@ -94,8 +94,11 @@ $("#draft-form").addEventListener("submit", async (event) => {
 });
 
 // The same question through this site's agent. It needs a model, so it needs the visitor's key.
+// Saving a key loads the page again, so an open chat is opened again too.
+const memory = { get: () => { try { return sessionStorage.getItem("chat-open") === "yes"; } catch { return false; } }, set: (open) => { try { sessionStorage.setItem("chat-open", open ? "yes" : "no"); } catch { /* Private windows may refuse. The chat then starts closed. */ } } };
 let started = null;
 $("#chat").addEventListener("toggle", () => {
+  memory.set($("#chat").open);
   if (!$("#chat").open) return;
   started ??= import("../runtime/index.js").then(({ boot }) => boot("#agent-app", { originUrl: base, sandboxWorkerUrl: new URL("../runtime/sandbox-worker.js", base).href })).catch((error) => { console.error(error); $("#assistant-status").textContent = "The assistant did not load."; });
 });
@@ -106,3 +109,4 @@ $("#to-chat").addEventListener("click", () => {
   box.dispatchEvent(new Event("input", { bubbles: true }));
   box.focus();
 });
+if (memory.get()) { $("#chat").open = true; $("#chat").scrollIntoView(); }

@@ -143,7 +143,10 @@ mark.lit { background: #EFDFB8; }
 .group .count { font-family: Inter, Helvetica, Arial, sans-serif; font-weight: 600; font-size: 1rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .rows-in { background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; }
 .row + .row { border-top: 1px solid var(--rule); }
-.row { content-visibility: auto; contain-intrinsic-size: auto 5.5rem; }
+/* Only a long list leaves out what is not on the screen. */
+.rows-in:has(> :nth-child(40)) > .row { content-visibility: auto; contain-intrinsic-size: auto 5.5rem; }
+.also { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+.also .plain { text-align: left; }
 .row > details > summary { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: 0 0.75rem; align-items: start; padding: 0.85rem 1.1rem; cursor: pointer; list-style: none; border-left: 3px solid var(--finding); }
 .row > details > summary::-webkit-details-marker { display: none; }
 .row > details > summary:hover { background: #F7F1E5; }

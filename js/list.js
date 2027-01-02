@@ -40,6 +40,7 @@ const NEEDS = [
   ["read", "Name matched", (report) => Boolean(report.readAs)],
   ["broken", "Broken reference", (report) => Boolean(report.repeats?.broken)],
   ["unread", "Not classified", (report) => report.category.id === "unclassified"],
+  ["unheard", "Not compared", (report) => report.content.status === "cannot" && report.category.id !== "unclassified"],
   ["gap", "Details to add", (report) => /\{/.test(report.form.corrected || "")],
   ["format", "Content not checked", (report) => report.content.status === "format"],
 ];
@@ -48,7 +49,7 @@ const testOf = (rows, key) => rows.find(([one]) => one === key)?.[2] || (() => t
 export const shows = (report, { finding, kind, need } = {}) => testOf(FINDINGS, finding)(report) && (!kind || report.category.id === kind) && testOf(NEEDS, need)(report);
 
 /** The bar above a list: what was found, as buttons that narrow the list. */
-export function summary(reports, remarks, { filter, onFilter, exportCsv, exportReport, text, total = reports.length }) {
+export function summary(reports, remarks, { filter, onFilter, onRetry, exportCsv, exportReport, text, total = reports.length }) {
   const shown = reports.filter((report) => shows(report, filter));
   // A count says how many would show, given what is chosen in the other rows.
   const chip = (row, key, label, verdict) => {
@@ -63,12 +64,14 @@ export function summary(reports, remarks, { filter, onFilter, exportCsv, exportR
   const places = [...new Set(reports.map((report) => report.place))];
   const rows = places.filter((place) => /^Row/.test(place)).length;
   const notes = places.filter((place) => !/^(?:¶|Row)/.test(place)).length;
+  const unread = reports.filter(({ verdict }) => verdict.basis === "source unavailable").length;
   const named = (n, one) => n > 0 && `${n} ${one}${n === 1 ? "" : "s"}`;
   return el("section", { class: "sheet summary", "aria-label": "Summary" },
     el("div", { class: "line-up" }, el("h2", {}, named(total, "citation")), total > reports.length ? el("span", { role: "status" }, `${reports.length} checked so far`) : el("span", { class: "hint" }, `in ${[named(places.length - notes - rows, "paragraph"), named(rows, "table row"), named(notes, "footnote")].filter(Boolean).join(", ")}`),
       (filter.finding || filter.kind || filter.need) && el("span", { role: "status" }, `Showing ${shown.length}. `, button("Show all", () => onFilter({}), { class: "plain" }))),
     el("div", { class: "chips findings", role: "group", "aria-label": "Show by finding" }, FINDINGS.filter(([code, , test]) => code !== "exists" || reports.some(test)).map(([code, label]) => chip("finding", code, label, code))),
     needs.length > 0 && el("div", { class: "chips", role: "group", "aria-label": "Show by what to do" }, needs.map(([key, label]) => chip("need", key, label))),
+    unread > 0 && total === reports.length && el("p", { class: "warn" }, `The Federal Register of Legislation did not answer for ${named(unread, "citation")}. The form was checked, the content was not. `, button("Check again", onRetry, { class: "plain" })),
     remarks.filter((remark) => !/no citation\.$/.test(remark)).map((remark) => el("p", { class: "warn" }, remark)),
     el("div", { class: "line-up" }, copies(() => corrected(shown), text ? "Copy corrected citations" : "Copy corrected footnotes"), button("Save report", exportReport), button("Export CSV", exportCsv),
       el("details", { class: "table", open: Boolean(filter.kind) }, el("summary", {}, "By kind of source"),

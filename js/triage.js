@@ -40,6 +40,7 @@ const fixes = ({ form }) => form.issues.some((issue) => issue.level === "fix");
 export const GROUPS = [
   { id: "fix", title: "No basis found", hint: "Correct the citation or the proposition.", test: ({ verdict, repeats }) => verdict.code === "no_basis" || Boolean(repeats?.broken) },
   { id: "confirm", title: "To confirm", hint: "The citation exists. Read the provision and decide.", test: ({ verdict }) => verdict.code === "inferred" },
+  { id: "unread", title: "Not compared", hint: "The content should have been checked, and was not. The reason is given for each.", test: ({ content, category }) => content.status === "cannot" && category.id !== "unclassified" },
   { id: "form", title: "Form to correct", hint: "The corrected form is given. The content of the source was not compared with a proposition.", test: (report) => fixes(report) || report.category.id === "unclassified" },
   { id: "rest", title: "Nothing to correct", hint: "", test: () => true },
 ];
