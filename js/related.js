@@ -33,6 +33,10 @@ const subjects = once((text) => {
   return new Set([...contentTerms(text).keys()].flatMap((term) => (family.has(term) ? [...family.get(term).map((i) => `#${i}`), term] : anywhere.has(term) ? [] : [term])));
 });
 
+/** :return: The subject words of a text, each as its family or its stem. */
+export const subjectsOf = (text) => { const { family, anywhere } = table(); return [...contentTerms(text).keys()].filter((term) => !anywhere.has(term) || family.has(term)).map((term) => [term, ...(family.get(term) || []).map((i) => `#${i}`)]); };
+export const has = (text, keys) => { const here = subjects(text); return keys.some((key) => here.has(key)); };
+
 /** :return: The words or families of words that both texts have, such as ["#0", "breach"]. */
 export function shared(claim, text) {
   const here = subjects(text);
