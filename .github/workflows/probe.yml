@@ -2,10 +2,31 @@ name: probe
 on: { push: { branches: [probe] } }
 permissions: { contents: read }
 jobs:
-  probe:
+  review:
     runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        model: ["llama3.2:3b"]
+        task: [0]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: 64118b247574b22ab2622adeecc00d1da61121b2, path: site-a, fetch-depth: 0 }
+      - uses: actions/checkout@v4
+        with: { ref: main, path: site-b }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: node probe.mjs
+      - run: npm install --no-save playwright-core@1
+      - run: |
+          git -C site-a log -1 --oneline; git -C site-b log -1 --oneline
+          (cd site-a && nohup python3 -m http.server 8095 >/dev/null 2>&1 &)
+          (cd site-b && nohup python3 -m http.server 8096 >/dev/null 2>&1 &)
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo systemctl stop ollama || true
+          OLLAMA_CONTEXT_LENGTH=6144 OLLAMA_KEEP_ALIVE=300m nohup ollama serve > ollama.log 2>&1 &
+          sleep 5
+          ollama pull ${{ matrix.model }}
+      - run: node review.mjs "${{ matrix.model }}" ${{ matrix.task }} 1
