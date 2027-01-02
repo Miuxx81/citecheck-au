@@ -17,10 +17,10 @@ const day = (stamp) => (stamp ? String(stamp).slice(0, 10) : null);
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 
 /** The names the site carries. They are a third of its weight, so they load when first needed. */
-const carried = () => (carried.once ||= import("../data/titles.js").then(({ ACTS, FORMER }) => {
-  const ids = new Map([...Object.entries(FORMER), ...Object.entries(ACTS)].map(([name, id]) => [name.toLowerCase(), id]));
+const carried = () => (carried.once ||= import("../data/titles.js").then(({ ACTS, FORMER, RULES }) => {
+  const ids = new Map([...Object.entries(FORMER), ...Object.entries(RULES), ...Object.entries(ACTS)].map(([name, id]) => [name.toLowerCase(), id]));
   const now = new Map(Object.entries(ACTS).map(([name, id]) => [id, name]));
-  const all = [...Object.keys(ACTS), ...Object.keys(FORMER)];
+  const all = [...Object.keys(ACTS), ...Object.keys(FORMER), ...Object.keys(RULES)];
   const search = new NameSearch(all);
   return { search, names: new ActNames(all, search), idOf: (name) => ids.get(name.toLowerCase()), nowOf: (name) => (FORMER[name] ? now.get(FORMER[name]) || null : null) };
 }).catch(() => ({ search: new NameSearch([]), names: new ActNames([]), idOf: () => null, nowOf: () => null })));

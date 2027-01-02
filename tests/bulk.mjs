@@ -1,15 +1,15 @@
 // Writes paragraphs with citations in them, tidy and untidy, from the real names of Acts, and
 // counts how many the extractor finds. Every paragraph is made from its answer, so the answer is
 // certain. The same seed makes the same paragraphs.
-import { ACTS, FORMER } from "../data/titles.js";
+import { ACTS, FORMER, RULES } from "../data/titles.js";
 import { checkForm } from "../js/aglc.js";
 import { parseCitation } from "../js/citation.js";
 import { tidyInput } from "../js/extract.js";
 import { readFootnotes, resolve } from "../js/footnotes.js";
 import { ActNames } from "../js/search.js";
 
-const names = new ActNames([...Object.keys(ACTS), ...Object.keys(FORMER)]);
-const LAWS = Object.keys(ACTS).filter((name) => /\bAct\b.* \d{4}$/.test(name));
+const names = new ActNames([...Object.keys(ACTS), ...Object.keys(FORMER), ...Object.keys(RULES)]);
+const LAWS = Object.keys({ ...ACTS, ...RULES }).filter((name) => /\b(?:Act|Regulations?|Rules)\b.* \d{4}$/.test(name));
 const CLAIMS = ["An entity must notify the Commissioner within 72 hours", "The Minister may cancel a visa on character grounds", "A person must not engage in conduct that is misleading or deceptive", "A director must exercise their powers with care and diligence", "The Federal Court of Australia may order a civil penalty", "An application must be lodged within 21 days", "The Secretary of the Department may delegate this power", "A contravention attracts up to 2,000 penalty units", "Personal information includes an opinion about an individual", "The Australian Competition and Consumer Commission may accept an undertaking", "No person may be appointed for more than 5 years", "A review is conducted every two years by an independent person", "The High Court has original jurisdiction in such matters", "Parliament intended the scheme to be exhaustive", "An employer must not dismiss an employee for a prohibited reason", "The Tribunal stands in the shoes of the decision-maker", "Evidence that is not relevant is not admissible", "The licence lapses if the fee is not paid", "A body corporate is liable for the acts of its agents", "The Governor-General may make regulations"];
 const FILL = ["This is settled.", "The point has been debated for years.", "Nothing turns on the difference here.", "That view is too narrow.", "The rule serves two purposes.", ""];
 const PARTIES = ["Smith", "Jones Pty Ltd", "Australian Broadcasting Corporation", "Commissioner of Taxation", "Minister for Immigration and Border Protection", "Commonwealth", "Queensland", "Waltons Stores (Interstate) Ltd", "Brown", "Director of Public Prosecutions (Vic)", "O’Brien", "BHP Billiton Ltd"];

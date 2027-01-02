@@ -1,12 +1,12 @@
 // The search for an Act by part of its name, a misspelt name or its initials.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTS, FORMER } from "../data/titles.js";
+import { ACTS, FORMER, RULES } from "../data/titles.js";
 import { nameTyped, suggested } from "../js/citation.js";
 import { NameSearch, distance } from "../js/search.js";
 import { TYPED, TYPED_LATER } from "./search-cases.mjs";
 
-const search = new NameSearch([...Object.keys(ACTS), ...Object.keys(FORMER)]);
+const search = new NameSearch([...Object.keys(ACTS), ...Object.keys(FORMER), ...Object.keys(RULES)]);
 
 test("misspelt, shortened and reordered names lead to the Act that was meant", () => {
   const missed = [...TYPED, ...TYPED_LATER].filter(([typed, name]) => name && search.find(typed)[0]?.name !== name).map(([typed]) => typed);
