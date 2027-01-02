@@ -33,6 +33,7 @@ function corrected(reports) {
 const FINDINGS = [...["no_basis", "unverifiable", "inferred", "direct"].map((code) => [code, VERDICTS[code].label, (report) => report.verdict.code === code]), ["exists", "No proposition", (report) => report.verdict.code === "exists"]];
 const NEEDS = [
   ["form", "Form to correct", (report) => fixesOf(report).length > 0],
+  ["confirm", "To confirm", (report) => report.verdict.basis === "few words in common"],
   ["year", "Wrong year", (report) => report.verdict.basis === "another year"],
   ["read", "Name matched", (report) => Boolean(report.readAs)],
   ["broken", "Broken reference", (report) => Boolean(report.repeats?.broken)],

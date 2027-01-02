@@ -197,6 +197,9 @@ export function nameProvisions(act, title) {
 /** The Australian Consumer Law is a schedule, but it calls its provisions sections. */
 export const wordFor = (p) => (p.covering && "Covering clause") || p.term || (p.schedule && !/consumer law/i.test(p.at.Schedule.title) ? "Clause" : "Section");
 
+/** The section of a schedule with the same number: s 18 of the Act is not s 18 of the Australian Consumer Law. */
+export const namesake = (act, { number, schedule }) => (schedule ? null : act.provisions.find((p) => p.schedule && same(p.number, number) && wordFor(p) === "Section")) || null;
+
 /** Where a provision sits, from the widest container to the section. */
 export const trail = (p) => [...UNITS.filter((name) => p.at[name]).map((name) => [name, p.at[name].number, p.at[name].title]), [wordFor(p), p.number, p.heading]]
   .map(([name, number, title]) => `${name} ${number}${title ? `: ${title}` : ""}`);

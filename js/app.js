@@ -235,7 +235,7 @@ export class App {
     $(".desk").classList.toggle("alone", items.length > 0);
     const open = new Set([...box.querySelectorAll("details[open]")].map((node) => node.dataset.id));
     const reports = items.map((item) => item.report);
-    const nodes = items.map((item) => (App.list && !App.toSign(item) ? entry(item.report, [App.choices(item.report), App.more(item, open.has(item.id))]) : App.finding(item)));
+    const nodes = items.map((item) => (App.list && !App.toSign(item) ? entry(item.report, [App.choices(item.report), item.report.namesake && App.namesake(item.report.namesake, item.report), App.more(item, open.has(item.id))]) : App.finding(item)));
     // Choosing a filter hides entries and draws the bar again. The entries stay as they are.
     const narrow = (filter = App.filter) => {
       const key = document.activeElement?.dataset.filter;
@@ -274,6 +274,16 @@ export class App {
       el("p", {}, el("span", { class: "capsule" }, label), ` ${why}`), button("Check this one instead", () => App.swap(input, citation)));
   }
 
+  /** "s 18" of an Act, when its schedule has an s 18 too. */
+  static namesake({ pin, heading, schedule, here }, { input, form }) {
+    const number = pin.split(" ").at(-1);
+    const law = (form.core || "").replace(/\*/g, "").match(/^.*?\(Cth\)/)?.[0];
+    return el("figure", { class: "closer namesake" },
+      el("figcaption", {}, el("span", { class: "exhibit" }, "Same number in the schedule"), el("strong", {}, `${pin} ${heading}`)),
+      el("p", {}, `Section ${number} of the Act is “${here}”. ${schedule} is in schedule ${pin.split(" ")[1]} and has its own s ${number}.`),
+      law && button(`Check ${pin}`, () => App.swap(input, `${law} ${pin}`)));
+  }
+
   /** Put another citation in the place of the one typed, and check again. */
   static swap(input, citation) {
     if (App.isList() && $("#list").value.includes(input.citation)) $("#list").value = $("#list").value.replace(input.citation, () => `${citation}${/[.]$/.test(input.citation) ? "." : ""}`);
@@ -296,7 +306,7 @@ export class App {
     const [first, ...others] = (verdict.code === "inferred" && input.claim) || elsewhereTopic ? [verdict.meaning, ...verdict.reasons] : verdict.reasons;
     // A provision on another topic shares only chance words, and leaves out everything.
     const shared = elsewhereTopic ? marks.filter((mark) => mark.kind === "none") : marks;
-    const missed = elsewhereTopic ? [] : omitted;
+    const missed = elsewhereTopic || verdict.basis === "few words in common" ? [] : omitted;
     const inClaim = shared.map(({ kind, claim }, pair) => ({ at: claim, kind, pair: kind === "none" ? undefined : pair }));
     const inLaw = (line, index) => {
       const pairs = shared.flatMap((mark, pair) => (mark.line === index ? [{ at: mark.law, kind: mark.kind, pair }] : [])).sort((a, b) => a.at[0] - b.at[0]);
@@ -319,6 +329,7 @@ export class App {
         el("div", { class: "footnote" }, formLabel(item.report), el("p", { class: "law" }, input.claim && el("sup", {}, number), " ", cite(), " ", form.runs?.length > 0 && copies(() => [cite()]))),
         App.choices(item.report),
         (item.report.related || []).map((other) => App.another(other, item.report)),
+        item.report.namesake && App.namesake(item.report.namesake, item.report),
         // When the citation is wrong, the provision that may be meant comes before the one cited.
         verdict.code === "no_basis" && closer,
         text.length > 0 && App.exhibit(item.report, inLaw),

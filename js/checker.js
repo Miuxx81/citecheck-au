@@ -6,7 +6,7 @@ import { CATEGORIES, nearest } from "./classify.js";
 import { resolve } from "./footnotes.js";
 import { RegisterUnavailable, SITE, localDay } from "./frl.js";
 import { wordsOf } from "./quote-guard.js";
-import { locate, nameProvisions, wordFor } from "./statute.js";
+import { locate, nameProvisions, namesake, wordFor } from "./statute.js";
 import { VERDICTS, assess, closest } from "./support.js";
 
 // What a verdict means here, when the general sentence covers more than one case.
@@ -31,6 +31,7 @@ const MEANING = {
 // Under "Inferred", say first what was found. Never say that the proposition is right: most wrong
 // propositions in tests/evaluation come out as "Inferred" too.
 const INFERRED = {
+  "few words in common": "The citation exists. Your wording is general, or uses other words than the provision: read it and confirm.",
   "words added": "The citation exists. Your wording adds something the provision does not have: check that it is right.",
   "order differs": "The citation exists. Your wording puts the same words in a different order: check that the meaning is the same.",
   "words left out": "The citation exists. Your wording leaves something out: check whether it matters.",
@@ -77,7 +78,7 @@ export class Checker {
     const [label, rule, pattern] = CATEGORIES[typed.category];
     const report = {
       input: { citation: String(citation || "").trim(), claim: String(claim || "").trim(), asAt: asAt || "" },
-      kind: cite.type, checkedAt: this.now().toISOString(), source: null, location: null, text: [], notices: [], elsewhere: [], suggestions: [], related: [], links: [], omitted: [], marks: [],
+      kind: cite.type, checkedAt: this.now().toISOString(), source: null, location: null, text: [], notices: [], elsewhere: [], namesake: null, suggestions: [], related: [], links: [], omitted: [], marks: [],
       footnote: source?.number ?? null, place: source?.place || null, readAs: source?.match ? source.name : null, category: { id: typed.category, label, rule, pattern },
       repeats: source?.link ? { to: source.link.to ?? null, label: source.link.label || null, broken: source.link.broken || null, stands: source.link.expanded || null } : null,
     };
@@ -212,6 +213,9 @@ export class Checker {
       report.elsewhere = claim ? closest(claim, act) : [];
       return new Stop("no_basis", "pinpoint not found", gaps, [report.elsewhere.length ? "Check the suggested provision." : "Check the section number."]);
     }
+    const other = hits.length === 1 && hits[0].provisions.length === 1 ? namesake(act, hits[0].provision) : null;
+    const point = () => { report.namesake = { pin: `sch ${other.schedule} s ${other.number}`, heading: other.heading, schedule: other.at.Schedule.title, here: heading }; };
+    if (!claim && other) point();
     if (!claim) return gaps.length ? new Stop("no_basis", "pinpoint not found", gaps, ["Check the missing pinpoint."]) : new Stop(null, "exists", ["The law and pinpoint exist. No proposition was given, so support is not assessed."]);
     const result = assess(claim, {
       provisions: hits.flatMap((item) => item.provisions), heading: hits.map((item) => item.heading).join(" "), wide: hits.some((item) => item.wide),
@@ -219,6 +223,7 @@ export class Checker {
     }, act);
     Object.assign(report, { elsewhere: result.elsewhere, omitted: result.omitted, marks: result.marks.map(({ word, ...mark }) => ({ ...mark, line: mark.line && report.text.indexOf(mark.line) })) });
     report.input.claim = claim.replace(/\s+/g, " ");
+    if (other && ["different topic", "few words in common"].includes(result.basis) && !result.elsewhere.some(({ pin }) => pin.startsWith(`sch ${other.schedule} s ${other.number}`))) point();
     return gaps.length ? new Stop("no_basis", "pinpoint not found", [...gaps, ...result.reasons], result.review) : new Stop(result.verdict, result.basis, result.reasons, result.review);
   }
 }
