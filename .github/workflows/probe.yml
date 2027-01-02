@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: ac06ab30baa9977adc3ad302ad2a41a766068829, path: site-a, fetch-depth: 0 }
       - uses: actions/checkout@v4
-        with: { ref: 90ceb383a4159d48fb672003bbaa542669e4ccd6, path: site-b }
+        with: { ref: 59045938e15342aac26151d262aee3069f36651d, path: site-b }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-save playwright-core@1
