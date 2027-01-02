@@ -85,7 +85,7 @@ called "no basis found", and 14 of those were right. The faults were corrected: 
 a real error. Of 26 that the provision does not support, 12 are called "no basis found" and 14
 "inferred". None is called "directly supported".
 
-The answers themselves: with web search on, 9 of 447 citations led to no law. One site, told not to
+The answers themselves: with web search on, 9 of 447 citations could not be found in the law. One site, told not to
 search, gave 15 of 94. The report, every answer and every finding are in `evaluation/`.
 
 ### Citations found in text

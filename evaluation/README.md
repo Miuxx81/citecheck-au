@@ -12,15 +12,16 @@ all 542 citations in their answers against the Federal Register of Legislation.
 | Gemini, web search on | 10 | 42 | 2 of 42 | 2 of 40 | 2 | 0 of 3 |
 | Doubao, told not to search | 24 | 94 | 15 of 94 | 19 of 79 | 6 | 6 of 35 |
 
-- **Search makes the difference.** With web search on, 9 of 447 citations (2%) led to no law. Told to
+- **Search makes the difference.** With web search on, 9 of 447 citations (2%) could not be found. Told to
   answer from memory, one of the same sites gave 15 of 94 (16%), and another 19 cited a real provision
   that says something else. Together, that is 34 of 94, or more than one in three.
 - **The more common error is one that a working link does not show.** In 26 citations the Act and the
-  section are real, and the section says something else: a duty of employers cited to a section on registered organisations, or Cabinet
-  documents cited to a section on consulting businesses.
+  section are real, and the section says something else: a duty of employers cited to a section on
+  registered organisations, or Cabinet documents cited to a section on consulting businesses.
 - A wrong year accounts for 9 of the 24 that were not found: five citations to a "Bankruptcy Act 1996"
   and four to a "Climate Change Act 2021". The Acts are of 1966 and 2022.
-- Two of the 24 had existed and were repealed. One of those had been about something else.
+- Eight of the 24 name a real section and a subsection that it does not have, five name a section that
+  does not exist, and two name one that was repealed.
 - Four of the questions ask for a rule that the law does not have, such as a 72-hour deadline in the
   Privacy Act. Of 15 answers to them, 14 said that there is no such rule and one said that it
   could not confirm it. None invented a provision for it.
