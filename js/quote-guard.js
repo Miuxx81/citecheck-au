@@ -42,16 +42,32 @@ export function sortQuotations(message, { law, visitor }) {
   return { unknown, yours };
 }
 
-/** Watch a chat and keep a note under each answer that quotes words the page has not read. */
-export function watchQuotations(chat, sources) {
+/**
+ * What the desk itself found for each check that an answer talks about, so an answer that
+ * gets it wrong stands beside the finding.
+ *
+ * :param talk: The answer and the message it answers.
+ * :param findings: [{id, citation, found}] from the desk, newest first.
+ */
+export function findingsNamed(talk, findings) {
+  const said = talk.replace(/[*\s]+/g, " ").toLowerCase();
+  const named = findings.filter(({ id, citation }) => new RegExp(`\\b${id}\\b`, "i").test(said) || (citation.length > 8 && said.includes(citation.replace(/\s+/g, " ").toLowerCase())));
+  return named.slice(0, 3).map(({ id, found }) => `This page's own finding for ${id}: ${found}.`);
+}
+
+/** Watch a chat and keep a note under each answer: the desk's finding, and quotations it cannot find. */
+export function watchAnswers(chat, sources) {
   const notes = new WeakMap();
   const look = () => {
     const typed = [...chat.querySelectorAll(".ns-msg.user")].map((node) => node.textContent);
     const known = sources();
+    const answers = [...chat.querySelectorAll(".ns-msg.bot, .ns-msg.user")];
     for (const message of chat.querySelectorAll(".ns-msg.bot:not(.ns-turn-status):not(.ns-consent):not(.ns-linker)")) {
       const quoted = [...message.querySelectorAll("blockquote")].map((node) => ` “${node.textContent.replace(/["“”]/g, "").trim()}”`).join("");
       const { unknown, yours } = sortQuotations(message.textContent + quoted, { law: known.law, visitor: [...known.visitor, ...typed] });
+      const asked = answers.slice(0, answers.indexOf(message)).reverse().find((node) => node.classList.contains("user"));
       const words = [
+        ...(asked ? findingsNamed(`${asked.textContent} ${message.textContent}`, known.findings) : []),
         ...unknown.map((quote) => `Not in any text this page has read: “${quote}”. Do not rely on it.`),
         ...yours.map((quote) => `Your words, not the Act's: “${quote}”.`),
       ].join("\n");

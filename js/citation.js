@@ -36,7 +36,7 @@ export const plural = (unit) => PLURAL[unit] || unit;
 
 const UNIT_PATTERN = Object.keys(UNIT_WORDS).sort((a, b) => b.length - a.length)
   .map((word) => word.replace(/[-§]/g, "\\$&")).join("|");
-const NUMBER = "(?:\\d+[A-Z]{0,4}(?:\\.\\d+[A-Z]{0,3})*|[IVXLC]+[A-Z]{0,3}|[A-Z])";
+const NUMBER = "(?:\\d+[A-Z]{0,8}(?:\\.\\d+[A-Z]{0,3})*|[IVXLC]+[A-Z]{0,3}|[A-Z])";
 const SUBS = "(?:\\s?\\([0-9]{1,3}[A-Z]{0,3}\\)|\\s?\\([a-zA-Z]{1,5}\\))";
 
 const INSTRUMENT = /\b(Act|Acts|Regulations?|Rules?|Code|Ordinance|Determination|Order|Standards?|Instrument|Principles|Bill|By-?laws?|Declaration|Notice)\b/i;

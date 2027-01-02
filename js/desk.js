@@ -110,6 +110,9 @@ export class Desk {
     const law = item.report.text.filter((line) => line.kind !== "heading").map((line) => line.text).join(" ");
     if (verdict === "direct" && words.split(/\s+/).filter(Boolean).length < 4) return { ok: false, reason: "“Directly supported” needs a quotation of at least four words from the provision." };
     if (words && !quoteAppears(words, law)) return { ok: false, reason: "That quotation is not in the provision's text. Copy the words exactly, or give a different verdict." };
+    // A real quotation does not help when the claim's own figure, quotation or "must" is not there.
+    const missing = ["figure missing", "quotation missing", "different force"].includes(item.report.verdict.basis) && item.report.verdict.code === "no_basis";
+    if (verdict === "direct" && missing) return { ok: false, reason: `The provision cannot say this directly. ${item.report.verdict.reasons[0]} Read it again and give a different verdict.` };
     const reading = { reader: String(reader).slice(0, 40), verdict, quote: words, reason: String(reason || "").trim().slice(0, 800), at: this.now().toISOString() };
     item.readings = [...item.readings.filter((other) => other.reader !== reading.reader), reading];
     this.changed();

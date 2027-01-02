@@ -151,7 +151,10 @@ export function follow(claim, groups, heading = "", quoted = false) {
     else extra.push(token.word);
   });
   const left = leftOut(places.filter((place) => place !== null), flat, pieces, quoted);
-  return { follows: !extra.length && !order && !left.length, extra, left: [...new Set(left)], order, sentence: pieces.map((piece) => `${piece.label ? `${piece.label} ` : ""}${piece.text}`).join(" ") };
+  // A word that only the heading has still counts as added, but it is not "not there".
+  const follows = !extra.length && !order && !left.length;
+  const absent = extra.filter((word) => !tokens(word).some((token) => named.has(token.key)));
+  return { follows, extra, absent, left: [...new Set(left)], order, sentence: pieces.map((piece) => `${piece.label ? `${piece.label} ` : ""}${piece.text}`).join(" ") };
 }
 
 /** Where the bracket around a place in the text opens, counted from 1, or 0 when there is none. */

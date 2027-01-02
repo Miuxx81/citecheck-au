@@ -83,7 +83,8 @@ function* blocks(html) {
 
 const HEADING = /^(Chapter|Part|Division|Subdivision)\s+([0-9IVXLC]+[A-Z]{0,4}(?:-[0-9]+[A-Z]*)?)\.?\s*[—–-]?\s*(.*)$/i;
 const SCHEDULE = /^(?:The\s+)?Schedule(?:\s+(\d+[A-Z]*))?(?=$|[\s—–-])\s*[—–-]?\s*(.*)$/i;
-const SECTION = /^(\d+[A-Z]{0,5}(?:[-.]\d+[A-Z]{0,4})*)\.?(?:\s+(.*))?$/;
+// Letters run long: the Competition and Consumer Act has a s 44ZZOAAA.
+const SECTION = /^(\d+[A-Z]{0,8}(?:[-.]\d+[A-Z]{0,4})*)\.?(?:\s+(.*))?$/;
 const LEVELS = { subsection: 1, paragraph: 2, paragraphsub: 3, "paragraphsub-sub": 4 };
 
 /**
@@ -109,7 +110,7 @@ export function parseAct(documents) {
     for (const block of blocks(html)) {
       const { cls, text, term, anchor } = block;
       if (!text) continue;
-      if (/^TOC5$/i.test(cls)) listed += 1;
+      if (/^TOC5$/i.test(cls) && /^\d/.test(text)) listed += 1;
       if (/^TOC/i.test(cls) || cls === "TofSectsSection" || /^(Header|Footer)/.test(cls)) continue;
       if (/^ENotesHeading/i.test(cls) || (/^ActHead\d/i.test(cls) && /^Endnotes?$/i.test(text))) { flush(); ended = true; }
       if (ended) continue;
