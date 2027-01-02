@@ -77,6 +77,10 @@ jobs:
       - run: npm install --no-save playwright-core@1
       - run: node scripts/browser_live.mjs "$ADDRESS"
         env: { ADDRESS: "${{ inputs.address }}" }
+      # Essay Helper on this machine calls CiteCheck AU on the public web.
+      - run: node scripts/partner_live.mjs
+      - if: always()
+        run: for f in pictures/partner-*.jpg; do echo "PICTURE $f"; base64 -w 4000 "$f"; echo "END"; done
       - run: git clone --depth 1 https://github.com/cognizant-ai-labs/agentic-web.git ../agentic-web
       - run: node ../agentic-web/conformance/check_site.mjs "$ADDRESS" --scripted-only
         env: { ADDRESS: "${{ inputs.address }}" }

@@ -64,6 +64,13 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]
     say(got.includes("Directly supported"), `${name}: typed in, CCA sch 2 s 18(1) → ${got}`);
     await page.locator("#result").screenshot({ path: `${folder}/${name}-typed.jpg`, type: "jpeg", quality: 80 });
   }
+  const left = () => page.evaluate(async () => [localStorage.getItem("citecheck-au.desk.v1") !== null, (await caches.keys()).some((key) => key.startsWith("citecheck-"))].some(Boolean));
+  say(!(await left()), `${name}: nothing is left on the computer by default`);
+  await page.check("#keep");
+  say(await left(), `${name}: checks are kept once “Keep checks on this computer” is ticked`);
+  await page.uncheck("#keep");
+  await page.waitForTimeout(300);
+  say(!(await left()), `${name}: and removed when it is cleared`);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth);
   say(wide <= width, `${name}: page is ${wide} px wide on a ${width} px screen`);
   say(page.register.length > 0 && page.register.every((status) => status === 200), `${name}: ${page.register.length} answers from the live Register, statuses ${[...new Set(page.register)].join(", ")}`);

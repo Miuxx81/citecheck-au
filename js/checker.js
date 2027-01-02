@@ -57,7 +57,7 @@ export class Checker {
     const meaning = MEANING[basis] || (code === "no_basis" && report.text.length ? "The provision exists. It does not say this." : VERDICTS[code]?.meaning);
     report.verdict = code
       ? { ...VERDICTS[code], meaning, basis, reasons, review: [...review, ...flags], needsReview: code !== "direct" || review.length + flags.length > 0 }
-      : { code: "exists", label: "Citation exists", meaning: "Support not checked.", basis, reasons, review: flags, needsReview: flags.length > 0 };
+      : { code: "exists", label: "No finding: citation exists", meaning: "No proposition was given.", basis, reasons, review: flags, needsReview: flags.length > 0 };
     this.read.push(...wordsOf(report));
     return report;
   }
@@ -78,7 +78,7 @@ export class Checker {
     if (cite.pinLeftover && !cite.pins.length) throw new Stop("unverifiable", "pinpoint not readable", [`The law exists. Pinpoint not readable: “${cite.pinLeftover}”.`, "Format: s 6(1)(a), or sch 1 cl 6."], ["Correct the pinpoint."]);
     if (cite.pins.length) return this.compare(report, cite, act);
     report.location = { status: "whole", label: "Whole law, no pinpoint" };
-    if (!claim) return new Stop(null, "exists", ["The law exists. No pinpoint given."]);
+    if (!claim) return new Stop(null, "exists", ["The law exists. No pinpoint or proposition was given."]);
     report.elsewhere = closest(claim, act);
     const some = report.elsewhere.length > 0;
     return new Stop(some ? "inferred" : "no_basis", "no pinpoint", [some ? "No pinpoint given. Closest provisions are listed." : "No pinpoint given. No provision is close to the proposition."], ["Add a pinpoint."]);
@@ -126,7 +126,7 @@ export class Checker {
       report.elsewhere = claim ? closest(claim, act) : [];
       return new Stop("no_basis", "pinpoint not found", gaps, [report.elsewhere.length ? "Check the suggested provision." : "Check the section number."]);
     }
-    if (!claim) return gaps.length ? new Stop("no_basis", "pinpoint not found", gaps, ["Check the missing pinpoint."]) : new Stop(null, "exists", ["The law and pinpoint exist. No proposition given."]);
+    if (!claim) return gaps.length ? new Stop("no_basis", "pinpoint not found", gaps, ["Check the missing pinpoint."]) : new Stop(null, "exists", ["The law and pinpoint exist. No proposition was given, so support is not assessed."]);
     const result = assess(claim, {
       provisions: hits.flatMap((item) => item.provisions), heading: hits.map((item) => item.heading).join(" "), wide: hits.some((item) => item.wide),
       lines: hits.flatMap((item) => item.lines.map((line) => ({ section: item.provision.number, ...line }))),

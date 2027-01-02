@@ -1,0 +1,40 @@
+// One set of words for the findings, everywhere they appear, and test results that match the tests.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { VERDICTS } from "../js/support.js";
+import { CASES } from "./evaluation/cases.mjs";
+import { FINAL } from "./evaluation/final.mjs";
+import { UNSEEN } from "./evaluation/unseen.mjs";
+import { file, newDesk } from "./helpers.mjs";
+
+const LABELS = ["Directly supported", "Inferred", "No basis found", "Cannot verify"];
+const pages = ["index.html", "method.html", "README.md", "citecheck_au.hocon", "essay-helper/essay_helper.hocon", "js/app.js", "js/checker.js", "js/support.js", "js/desk.js", "js/agent-tools.js"];
+
+test("the page, the method page, the README and the agents use the same four findings", () => {
+  assert.deepEqual(Object.values(VERDICTS).map((one) => one.label), LABELS);
+  assert.deepEqual([...file("method.html").matchAll(/<div data-verdict="\w+"><dt>([^<]+)</g)].map((match) => match[1]), LABELS);
+  assert.deepEqual([...file("README.md").split("## Test results")[0].matchAll(/^\| ([A-Z][\w ]+) \| /gm)].map((match) => match[1]).filter((label) => label !== "Finding"), LABELS);
+  for (const name of ["citecheck_au.hocon", "essay-helper/essay_helper.hocon"]) assert.ok(file(name).includes(LABELS.join(", ").toLowerCase()), name);
+  for (const name of pages) assert.ok(!/act not found|partially supported|partly supported|unsupported|not supported/i.test(file(name)), name);
+});
+
+test("a check without a proposition says that it is not a finding", async () => {
+  const { desk } = newDesk();
+  const { report } = await desk.check({ citation: "Constitution s 92" });
+  assert.match(report.verdict.label, /^No finding/);
+  assert.match(desk.rows()[0].Finding, /^No finding/);
+});
+
+test("the first screen says what is not checked", () => {
+  assert.match(file("index.html").split("<form")[0], /Cases and state or territory law are not checked/);
+});
+
+test("the published test results match the test sets", () => {
+  const method = file("method.html");
+  const sets = [CASES, UNSEEN, FINAL];
+  const count = (set, ...kinds) => set.filter(([kind]) => kinds.includes(kind)).length;
+  for (const set of sets) assert.ok(method.includes(`<td>${count(set, "supported")}</td><td>${count(set, "false", "overstated")}</td><td>${count(set, "absent")}</td>`), `${set.length}`);
+  const all = sets.flat();
+  assert.ok(method.includes(`${all.length} propositions on 36 laws: ${count(all, "supported")} correct, ${count(all, "false")} wrong, ${count(all, "overstated")} overstated, ${count(all, "absent")} with a pinpoint that does not exist`));
+  assert.match(method, /not an accuracy rate/);
+});

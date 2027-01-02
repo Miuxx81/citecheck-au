@@ -28,6 +28,7 @@
   <main>
     <section id="check" class="view" aria-labelledby="check-title">
       <h1 id="check-title">Check citations of Commonwealth legislation</h1>
+      <p>Commonwealth Acts, regulations and the Constitution. <strong>Cases and state or territory law are not checked.</strong></p>
       <form id="check-form" novalidate>
         <div class="field">
           <span id="mode-title">Check</span>
@@ -62,6 +63,17 @@
           </div>
         </div>
         <div class="field">
+          <span>Saving</span>
+          <div class="line-up">
+            <label><input id="keep" type="checkbox"> Keep checks on this computer</label>
+            <span class="hint">Off: cleared when this tab closes. Leave off on a shared computer.</span>
+          </div>
+        </div>
+        <div class="field">
+          <span>Findings</span>
+          <div id="scale"></div>
+        </div>
+        <div class="field">
           <span id="samples-title">Examples</span>
           <ul id="samples" class="line-up" aria-labelledby="samples-title"></ul>
         </div>
@@ -83,12 +95,12 @@
         <button id="clear-desk" type="button">Clear</button>
       </div>
       <ol id="desk-list"></ol>
-      <p class="hint">Stored in this browser only.</p>
+      <p id="saved" class="hint"></p>
     </section>
 
     <section id="assistant" class="view" aria-labelledby="assistant-heading" hidden>
       <h1 id="assistant-heading">Assistant</h1>
-      <p>Three AI agents: one runs checks, one reads the provision, one looks for exceptions. They cannot change a finding. Uses your own AI key; messages go to that provider.</p>
+      <p>Three AI agents: one runs checks, one reads the provision, one looks for exceptions. They cannot change a finding. Uses your own AI key; messages go to that provider. The key stays in this browser until you remove it, so do not add one on a shared computer.</p>
       <p id="assistant-status" class="hint" role="status">Connecting…</p>
       <div id="agent-app">
         <div data-ns-slot="header"></div>

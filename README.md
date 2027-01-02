@@ -22,26 +22,49 @@ Three optional AI agents give a second reading on the visitor's own key. It is a
 The check compares wording. It does not reason about law. The rules are in `js/follow.js` and
 `js/support.js`, and `tests/verdicts.test.mjs` shows them at work.
 
-## How well it does
+Every proposition gets one of these four. With no proposition there is no finding: the site says
+only whether the citation exists. A person's decision uses the same four.
 
-The mistake that matters is calling a wrong claim "directly supported". `npm run evaluate`
-measures it on the live Register with 192 labelled propositions about 36 laws, 123 of them wrong or
-overstated. An AI assistant wrote the claims and labels from the Acts' text, and no lawyer has
-reviewed them.
+## Test results
 
-| Set | Written | Wrong claims called "directly supported" on the first run | Now |
-| --- | --- | --- | --- |
-| First, 84 claims | Before the present rules, which were built on it | 12 of 48 | 0 |
-| Second, 48 claims | After those rules, on different provisions | 4 of 31 | 0 |
-| Third, 60 claims | After the fixes from the second, on 14 other laws | 1 of 44 | 0 |
+These are not an accuracy rate. The test is small, an AI assistant wrote and labelled it, and no
+lawyer has reviewed it. `npm run evaluate` runs it on the live Register: 192 propositions on 36
+laws, of which 63 are correct, 80 wrong, 43 overstated, and 6 cite a pinpoint that does not
+exist. They were written in three sets, and the rules were changed after each.
 
-The third set's first run is the fairest guide to new claims. The fixes after it have been
-tested only on claims already seen, and on real sentences that the test breaks on purpose:
-it drops a "not", a condition or an exception, or swaps words. None of about 47,000 broken
-sentences from the live Register gets through.
+| Set | Correct | Wrong or overstated | No such pinpoint | Wrong or overstated, called "directly supported" on first run |
+| --- | --- | --- | --- | --- |
+| First, 84 on 17 laws | 34 | 48 | 2 | 12 of 48 |
+| Second, 48 on 14 laws | 15 | 31 | 2 | 4 of 31 |
+| Third, 60 on 14 laws | 14 | 44 | 2 | 1 of 44 |
 
-The price is caution. Of 63 correct claims, 21 come out as "directly supported" and 42 as
-"inferred", because they are worded differently from the Act.
+- The third set's first run is the only measure on propositions the rules had not seen: 1 in 44,
+  or 2%. With so few, the true rate could be as high as 12% (95% interval).
+- Today none of the 123 wrong or overstated ones is called "directly supported". The rules were
+  corrected on these same propositions, so this shows only that known errors have not returned.
+- 42 of the 63 correct ones are called "inferred", because they paraphrase.
+- Until 2 January 2027 the site reported some existing paragraphs as missing, among them ACL
+  s 29(1)(g). No test had covered it. One has been added.
+
+The same command also breaks real sentences on purpose: it drops a "not", a condition or an
+exception, or swaps words. None of about 47,000 broken sentences is called "directly supported".
+
+## Privacy
+
+Checks are cleared when the tab closes. Ticking "Keep checks on this computer" stores the
+propositions, the provision text and the laws looked up in the browser until they are cleared.
+
+## Calls from other sites
+
+CiteCheck AU calls no other site. Other agent sites can call it: their visitor's browser loads its
+network and its bridge, which shares two reads, `check_citation` and `read_provision`.
+`essay-helper/` is a small second site that does this. It holds no law and asks CiteCheck AU.
+
+`scripts/partner_live.mjs` runs it from `localhost` against the published CiteCheck AU, so the two
+are different origins. The consent card, the network, the bridge, the check and the Register are
+real. The model is a script, so the run needs no key. On the published address both sites share
+one origin, so the browser shows no consent card there. There is no MCP server: a static site
+cannot offer one.
 
 ## Run it
 
@@ -67,6 +90,7 @@ node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 | `js/desk.js` | Findings, model readings and people's decisions, kept apart |
 | `js/agent-tools.js`, `site-actions.js`, `bridge/` | What agents may do, here and from other sites |
 | `citecheck_au.hocon`, `agent-manifest.json` | The agent network. `citecheck_au.network.json`, `agent-mcp.json`, `.well-known/` and two files in `bridge/` are generated from them |
+| `essay-helper/` | A second agent site that calls this one |
 | `runtime/` | The contest's browser runtime, unchanged |
 | `data/titles.js` | Names of Acts in force, and names that Acts used to have, with their identifiers, from the Register. Its own search for a name takes from one second to half a minute |
 | `tests/evaluation/` | The labelled claims, and the test that breaks real sentences |

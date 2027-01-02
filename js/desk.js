@@ -2,7 +2,7 @@
 // The three are kept apart. Nothing here can overwrite a finding.
 import { VERDICTS, quoteAppears } from "./support.js";
 
-const KEY = "citecheck-au.desk.v1";
+export const KEY = "citecheck-au.desk.v1";
 const refuse = (reason, field) => ({ ok: false, reason, field });
 
 export class Desk {
@@ -21,6 +21,15 @@ export class Desk {
       this.storageFull = true;
     }
     this.onChange();
+  }
+
+  /** Move the record to another store and leave nothing in the old one. */
+  moveTo(storage) {
+    if (storage !== this.storage) this.storage?.removeItem(KEY);
+    this.storage = storage;
+    this.storageFull = false;
+    if (this.items.length) this.changed();
+    else { storage?.removeItem(KEY); this.onChange(); }
   }
 
   find(id) { return this.items.find((item) => item.id === id) || null; }

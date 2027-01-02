@@ -32,7 +32,7 @@
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "This network calls no other agent site."
+    "note": "This network calls no other agent site. Other sites can call it: see essay-helper/."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",

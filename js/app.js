@@ -2,7 +2,7 @@
 // actions, so the page and the agents work on the same checks.
 import { Checker } from "./checker.js";
 import { parseCitation, splitCitations } from "./citation.js";
-import { Desk } from "./desk.js";
+import { Desk, KEY } from "./desk.js";
 import { readEpub } from "./epub.js";
 import { Register } from "./frl.js";
 import { parseAct } from "./statute.js";
@@ -15,7 +15,7 @@ const SAMPLES = [
   ["“Must” for “may”", "Privacy Act 1988 (Cth) s 13G(1B)", "A court must have regard to the number of individuals affected by the interference with privacy."],
   ["No such Act", "Privacy Protection Act 1997 (Cth) s 12", ""],
   ["Exact quotation", "Constitution s 92", "Trade among the States “shall be absolutely free”."],
-  ["Case", "Mabo v Queensland (No 2) [1992] HCA 23 at 45", ""],
+  ["Case (form only)", "Mabo v Queensland (No 2) [1992] HCA 23 at 45", ""],
   ["Three footnotes", `${MISLEADING} | Competition and Consumer Act 2010 (Cth) sch 2 s 18(1).\n${MISLEADING} | Competition and Consumer Act 2010 (Cth) s 18.\nPrivacy Protection Act 1997 (Cth) s 12.`],
 ];
 const VIEWS = ["check", "record", "assistant"];
@@ -34,6 +34,10 @@ function el(tag, attributes = {}, ...children) {
 const button = (text, onclick, attributes = {}) => el("button", { type: "button", onclick, ...attributes }, text);
 const niceDay = (day) => new Date(day.length > 10 ? day : `${day}T12:00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" });
 
+const browserStore = (name) => { try { return window[name]; } catch { return null; } /* A private window can block it. */ };
+/** The four findings, with the one given. Given none, it is a key to them. */
+const scale = (code) => el("ul", { class: "scale", "aria-label": "The four findings" }, Object.values(VERDICTS).map((one) => el("li", { "data-verdict": one.code, "aria-current": one.code === code && "true", title: one.meaning }, one.label)));
+
 /** Mark phrases in a text: what the provision lacks, or what the proposition leaves out. */
 function mark(text, phrases, kind) {
   const wanted = phrases.map((phrase) => phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
@@ -42,11 +46,12 @@ function mark(text, phrases, kind) {
 
 export class App {
   static start() {
-    let storage = null;
-    try { storage = window.localStorage; } catch { /* Private windows can block it. The record then lasts until the page closes. */ }
+    const kept = Boolean(browserStore("localStorage")?.getItem(KEY));
     App.register = new Register({ readEpub, parseAct, store: window.caches });
-    App.register.tidy().catch(() => {});
-    App.desk = new Desk({ checker: new Checker({ register: App.register }), storage });
+    App.desk = new Desk({ checker: new Checker({ register: App.register }), storage: browserStore(kept ? "localStorage" : "sessionStorage") });
+    $("#keep").checked = kept;
+    $("#keep").addEventListener("change", App.keep);
+    $("#scale").append(scale());
     App.shown = [];
     App.desk.onChange = () => { App.showRecord(); if (!$("#result").contains(document.activeElement?.closest("form"))) App.show(App.shown); };
     $("#samples").append(...SAMPLES.map((sample) => {
@@ -63,8 +68,17 @@ export class App {
     $("#clear-desk").addEventListener("click", App.clear);
     window.addEventListener("hashchange", () => { App.showView(); window.scrollTo(0, 0); });
     window.addEventListener("popstate", App.showView);
-    App.showRecord();
+    App.keep();
     App.showView();
+  }
+
+  /** Leave something on this computer only when asked. Otherwise the record lasts until the tab closes. */
+  static keep() {
+    const on = $("#keep").checked;
+    App.register.keeping = on;
+    App.register.tidy(!on).catch(() => {});
+    App.desk.moveTo(browserStore(on ? "localStorage" : "sessionStorage"));
+    $("#saved").textContent = on ? "Kept on this computer, with the propositions and the provision text, until you clear them." : "Cleared when this tab closes. To keep them, tick “Keep checks on this computer”.";
   }
 
   /** One view at a time, named in the address, so Back and links work. */
@@ -181,7 +195,7 @@ export class App {
     const issues = form.issues;
     const fixed = issues.some((issue) => issue.level === "fix");
     return el("article", { class: "finding", "data-verdict": verdict.code, "aria-label": `${item.id}: ${verdict.label}` },
-      el("h2", {}, verdict.label), el("p", { class: "because" }, first),
+      scale(verdict.code), el("h2", {}, verdict.label), el("p", { class: "because" }, first),
       el("dl", { class: "rows" },
         row("Proposition", input.claim && el("p", { class: "law" }, mark(input.claim, verdict.basis === "different topic" ? [] : absent, "absent"))),
         form.applies ? row("Citation (AGLC4)", fixed && el("p", { class: "hint" }, `Entered: ${input.citation}`),
@@ -247,7 +261,7 @@ export class App {
         if (!result.ok) { status.textContent = result.reason; form.elements[result.field]?.focus(); }
       },
     },
-    field("verdict", "Finding", el("select", { name: "verdict" }, el("option", { value: "" }, "Choose"), Object.values(VERDICTS).map(({ code, label }) => el("option", { value: code }, label)))),
+    field("verdict", "Decision", el("select", { name: "verdict" }, el("option", { value: "" }, "Choose"), Object.values(VERDICTS).map(({ code, label }) => el("option", { value: code }, label)))),
     field("by", "Initials", el("input", { type: "text", name: "by", maxlength: "60", autocomplete: "off", value: App.initials })),
     field("note", "Note", el("input", { type: "text", name: "note", maxlength: "1000", autocomplete: "off" })),
     el("button", { type: "submit" }, "Record"), status);
@@ -283,7 +297,7 @@ export class App {
   static clear({ target }) {
     const sure = target.textContent !== "Clear";
     target.textContent = sure ? "Clear" : "Clear all checks?";
-    if (sure) App.desk.remove();
+    if (sure) { App.desk.remove(); App.register.tidy(true).catch(() => {}); }
     else setTimeout(() => { target.textContent = "Clear"; }, 4000);
   }
 

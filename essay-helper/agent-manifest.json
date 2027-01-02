@@ -1,0 +1,66 @@
+{
+  "brand": "Essay Helper",
+  "networks": [
+    {
+      "name": "essay_helper",
+      "front_man": "essay_helper",
+      "hocon": "./essay_helper.network.json",
+      "description": "A demonstration. Asks CiteCheck AU whether an essay's citations are supported.",
+      "tags": [
+        "agentified-website",
+        "demonstration"
+      ],
+      "sample_queries": [
+        "Check the citation in this draft: An entity must notify the Commissioner of an eligible data breach within 72 hours. Footnote: Privacy Act 1988 (Cth) s 26WK(2)."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://miuxx81.github.io"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only CiteCheck AU, after the visitor agrees."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "essay_helper",
+    "front_man": "essay_helper",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#000000"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "essay_helper",
+        "front_man": "essay_helper",
+        "aliases": [
+          "essay_helper"
+        ],
+        "url": "essay_helper"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  }
+}

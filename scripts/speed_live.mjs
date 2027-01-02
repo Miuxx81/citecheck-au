@@ -18,7 +18,7 @@ const press = (page) => page.evaluate(() => new Promise((done) => {
   document.querySelector("#check-button").click();
   look();
 }));
-const open = async (context, address) => { const page = await context.newPage(); await page.goto(address); await page.waitForSelector("#samples button"); await page.waitForTimeout(1500); return page; };
+const open = async (context, address) => { const page = await context.newPage(); await page.goto(address); await page.waitForSelector("#samples button"); if (await page.locator("#keep").count()) await page.check("#keep"); await page.waitForTimeout(1500); return page; };
 const fill = async (page, citation) => { await page.fill("#claim", CLAIM); await page.fill("#citation", citation); };
 
 const times = {};

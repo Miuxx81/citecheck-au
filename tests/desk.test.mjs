@@ -80,3 +80,17 @@ test("a real quotation cannot carry a figure the provision does not have", async
   assert.match(refused.reason, /72 hours/);
   assert.equal(desk.addReading(id, { reader: "Exception finder", verdict: "no_basis", quote, reason: "The timing is different." }).ok, true);
 });
+
+test("nothing is left on the computer unless it is asked for", async () => {
+  const { desk, storage } = newDesk();
+  await desk.check({ citation: CITE, claim: CLAIM });
+  const kept = new Map();
+  const computer = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) };
+  storage.removeItem = (key) => storage.setItem(key, null);
+  desk.moveTo(computer);
+  assert.match([...kept.values()][0], /26WK/);
+  assert.equal(storage.getItem("citecheck-au.desk.v1"), null);
+  desk.moveTo(storage);
+  assert.equal(kept.size, 0);
+  assert.equal(desk.items.length, 1);
+});

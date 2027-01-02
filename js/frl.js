@@ -23,10 +23,10 @@ const carried = () => (carried.once ||= import("../data/titles.js").then(({ ACTS
 export class Register {
   /**
    * :param options: fetcher, today (a function giving the date in Canberra), readEpub, parseAct,
-   *   and store: the browser's CacheStorage, to keep what was read for the next visit.
+   *   and store: the browser's CacheStorage. It is used only while "keeping" is on.
    */
   constructor({ fetcher = (...args) => fetch(...args), today = () => localDay(new Date()), readEpub, parseAct, timeoutMs = 45000, store = null } = {}) {
-    Object.assign(this, { fetcher, today, readEpub, parseAct, timeoutMs, store, memory: new Map() });
+    Object.assign(this, { fetcher, today, readEpub, parseAct, timeoutMs, store, keeping: false, memory: new Map() });
   }
 
   /**
@@ -35,7 +35,7 @@ export class Register {
    */
   async get(url, kind = "json") {
     const name = kind === "json" ? `citecheck-${this.today()}` : "citecheck-texts";
-    const shelf = await this.store?.open(name).catch(() => null);
+    const shelf = this.keeping ? await this.store?.open(name).catch(() => null) : null;
     let response = await shelf?.match(url).catch(() => null);
     if (!response) {
       try {
@@ -56,9 +56,9 @@ export class Register {
     }
   }
 
-  /** Drop the answers of earlier days. */
-  async tidy() {
-    for (const name of (await this.store?.keys()) || []) if (/^citecheck-\d/.test(name) && name !== `citecheck-${this.today()}`) await this.store.delete(name);
+  /** Drop the answers of earlier days, or everything kept. */
+  async tidy(all = false) {
+    for (const name of (await this.store?.keys()) || []) if (name.startsWith("citecheck-") && (all || (/\d/.test(name) && name !== `citecheck-${this.today()}`))) await this.store.delete(name);
   }
 
   remember(key, make) {

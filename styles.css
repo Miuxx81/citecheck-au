@@ -49,7 +49,7 @@ textarea, [type="text"] { width: 100%; }
 textarea { display: block; resize: vertical; }
 input.law, textarea.law { font-size: 1.125rem; }
 ::placeholder { color: #6a6a6a; opacity: 1; }
-[type="radio"] { width: 1.05rem; height: 1.05rem; accent-color: #000; }
+[type="radio"], [type="checkbox"] { width: 1.05rem; height: 1.05rem; accent-color: #000; }
 button { font-weight: 600; font-size: 0.9375rem; border-color: #000; padding-inline: 0.85rem; cursor: pointer; touch-action: manipulation; }
 button:hover { background: #f3f3f3; }
 button:disabled { opacity: 0.45; }
@@ -57,6 +57,12 @@ button:disabled { opacity: 0.45; }
 .primary:hover { background: #333; }
 .plain, .plain:hover { border: 0; background: none; padding: 0.15rem 0; font-weight: 400; }
 #check-status { min-height: 1.5rem; margin-left: calc(var(--margin) + 1.25rem); }
+
+/* The four findings, in order. The one given is set in bold. */
+.scale { display: flex; flex-wrap: wrap; gap: 0 1.25rem; font-size: 0.9375rem; }
+.scale li { color: var(--finding); }
+.finding .scale li:not([aria-current]) { color: #6a6a6a; }
+.scale li[aria-current] { font-weight: 700; color: var(--finding); border-bottom: 2px solid; }
 
 /* A finding */
 #result { outline: 0; scroll-margin-top: 1rem; }
@@ -93,6 +99,9 @@ mark { background: none; color: inherit; }
 
 .method h2 { font-size: 1.0625rem; margin: 1.75rem 0 0.4rem; }
 .method .rows > div { grid-template-columns: 13rem minmax(0, 1fr); }
+.method table { border-collapse: collapse; margin: 0.6rem 0; display: block; overflow-x: auto; }
+.method :is(th, td) { text-align: left; vertical-align: baseline; padding: 0.5rem 1rem 0.5rem 0; border-top: 1px solid var(--rule); }
+.method h2 ~ p { max-width: 46rem; margin-bottom: 0.5rem; }
 .method [data-verdict] dt { color: var(--finding); }
 
 /* The assistant. The runtime reads these variables and brings its own styles, so undo what the

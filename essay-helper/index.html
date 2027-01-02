@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Essay Helper – demonstration</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="agent-manifest" href="agent-manifest.json">
+  <link rel="stylesheet" href="../styles.css">
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header>
+    <a class="mark" href="./" translate="no">Essay Helper</a>
+    <nav aria-label="Main"><a href="../">CiteCheck AU</a></nav>
+  </header>
+  <main>
+    <section id="assistant">
+      <h1>Ask CiteCheck AU from another agent site</h1>
+      <p>A demonstration. This site holds no law and cannot check a citation itself. Its agent asks CiteCheck AU’s agents and repeats their finding. Opened on another address, it asks you before each contact. Uses your own AI key.</p>
+      <form id="draft-form">
+        <div class="field">
+          <label for="draft">Draft</label>
+          <textarea id="draft" class="law" rows="3">An entity must notify the Commissioner of an eligible data breach within 72 hours. Footnote: Privacy Act 1988 (Cth) s 26WK(2).</textarea>
+        </div>
+        <div class="field"><span></span><div><button type="submit">Put in chat</button></div></div>
+      </form>
+      <p id="assistant-status" class="hint" role="status">Connecting…</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+  <footer><p>Not legal advice.</p></footer>
+</body>
+</html>
