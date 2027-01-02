@@ -39,6 +39,8 @@ const INFERRED = {
   "quotation only": "The quotation is exact. The words around it are your own: check that they mean the same as the provision.",
   "limited elsewhere": "The citation exists and your wording matches. Another subsection qualifies it.",
   "too broad": "The citation exists and your wording matches. Narrow the pinpoint.",
+  "pinpoint too narrow": "The section exists. Your wording comes from a wider part of it than the pinpoint.",
+  "says what is absent": "The citation exists. Your wording says what is not in it: read the whole provision.",
   "no pinpoint": "The Act exists. Add a pinpoint to the provision you rely on.",
 };
 // Where the form is checked and the content is not.
@@ -230,7 +232,7 @@ export class Checker {
 
 function explainMissing({ status, pin, label, provision, subsections, hasSchedule, inSchedules, nearby, first, last }, asAt) {
   if (status === "no_definition") return `${formatPin(pin)} exists. It does not define that term.`;
-  if (status === "no_subprovision") return `${wordFor(provision)} ${provision.number} exists. ${label} does not. ${subsections.length ? `It has ${subsections.map((sub) => (sub.includes(".") ? sub : `(${sub})`)).join(", ")}.` : "It has no numbered subsections."}`;
+  if (status === "no_subprovision") return `${wordFor(provision)} ${provision.number} exists. ${pin.to?.subs?.length ? `Part of ${label}` : label} does not. ${subsections.length ? `It has ${subsections.map((sub) => (sub.includes(".") ? sub : `(${sub})`)).join(", ")}.` : "It has no numbered subsections."}`;
   if (!hasSchedule) return `No schedule ${pin.within.sch || pin.number} with numbered provisions in this law.`;
   const hint = inSchedules.length ? ` Schedule ${inSchedules.join(" and ")} has a provision with that number.` : nearby.length ? ` Nearest: ${nearby.slice(0, 8).join(", ")}.` : last ? ` Sections run from ${first} to ${last}.` : "";
   return `No ${label} in this law.${hint}${asAt ? "" : " If repealed, set “Law as at” to an earlier date."}`;

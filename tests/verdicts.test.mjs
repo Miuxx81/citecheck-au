@@ -25,7 +25,7 @@ const CASES = [
   // A condition left out.
   ["An APP entity must not use or disclose personal information for a secondary purpose.", "Privacy Act 1988 (Cth) sch 1 cl 6.1", "inferred", null],
   // An exact quotation with its meaning turned round by the words outside it.
-  ["An entity is not required to “prepare a statement that complies with subsection (3)”.", S26WK, "inferred", null],
+  ["An entity is not required to “prepare a statement that complies with subsection (3)”.", S26WK, "no_basis", "different force"],
   ["The Commissioner must “prepare a statement that complies with subsection (3)”.", S26WK, "inferred", null],
   ["An APP entity may “use or disclose the information for another purpose”.", "Privacy Act 1988 (Cth) sch 1 cl 6.1", "inferred", "different force"],
   ["Entities “use or disclose the information for another purpose”.", "Privacy Act 1988 (Cth) sch 1 cl 6.1", "inferred", null],
@@ -42,6 +42,20 @@ for (const [claim, citation, verdict, basis] of CASES) {
     if (basis) assert.equal(report.verdict.basis, basis);
   });
 }
+
+// Found in January 2027 in answers written by AI models: right propositions that the site called "no basis found".
+test("a span of paragraphs is read to its end", async () => {
+  const { lines } = (await check("Privacy Act 1988 (Cth) s 26WK(2)(a)–(b)", "")).text.length ? { lines: (await check("Privacy Act 1988 (Cth) s 26WK(2)(a)–(b)", "")).text } : { lines: [] };
+  assert.ok(lines.some(({ path }) => path.includes("a")) && lines.some(({ path }) => path.includes("b")), "both paragraphs are shown");
+  assert.equal((await check("Privacy Act 1988 (Cth) s 26WK(2)(a)–(z)", "")).verdict.code, "no_basis");
+  assert.match((await check("Privacy Act 1988 (Cth) s 26WK(2)(a)–(z)", "")).verdict.reasons.join(" "), /Part of .*\(z\) does not\. It has \(a\), \(b\)/);
+});
+test("what a provision does not ask for, and what a court may restrain, are not read as “must” and “must not”", async () => {
+  const basis = async (claim, citation) => (await check(citation, claim)).verdict.basis;
+  assert.equal((await check(S26WK, "The entity must notify the Commissioner, but this subsection does not impose a 72-hour deadline.")).verdict.code, "inferred");
+  assert.equal(await basis("The entity need not prepare a statement that complies with subsection (3).", S26WK), "different force");
+  assert.equal((await check(S26WK, "An “eligible data breach” must be notified to the Commissioner.")).verdict.code, "inferred", "the heading of the section in quotation marks");
+});
 
 test("anything short of an exact quotation asks for a person", async () => {
   for (const [claim, citation, , basis] of CASES) {
