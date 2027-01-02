@@ -299,6 +299,8 @@ function start() {
     node.addEventListener("click", () => { fill({ citation: SAMPLE_ESSAY }, true); submit(); });
     for (const near of ["pointerenter", "focus"]) node.addEventListener(near, sampleAhead);
   }
+  // The first reading of a text takes ten times as long as the next, so do one before anybody waits for it.
+  (window.requestIdleCallback || setTimeout)(async () => jobsOf(SAMPLE_ESSAY, await App.register.names()));
   // A mouse that moves is a visitor and not a crawler. A phone may be on paid data, so there it waits for the press.
   if (matchMedia("(hover: hover)").matches && !navigator.connection?.saveData) window.addEventListener("pointermove", sampleAhead, { once: true });
   window.addEventListener("hashchange", () => { showView(); window.scrollTo(0, 0); });
