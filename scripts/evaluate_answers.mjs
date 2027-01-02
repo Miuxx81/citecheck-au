@@ -47,7 +47,7 @@ export function rowsOf(text) {
   }
   close();
   // Two rows run together: "… the same collateral.Personal Property Securities Act 2009 (Cth) s 55(4) || …".
-  const apart = rows.flatMap((one) => one.split(/(?<=\|\|[^|]*\|\|[^|]*[a-z.”"…;:])\s*(?=(?:[A-Z][\w()’'&,-]*\s+)[^|]{3,110}?\((?:Cth)\)\s+(?:ss?|sch|regs?|cl)\s[^|]{1,40}\|\|)/));
+  const apart = rows.flatMap((one) => one.split(/(?<=\|\|[^|]*\|\|[^|]*[.”"…;:])\s*(?=(?:[A-Z][\w()’'&,-]*\s+)[^|]{3,110}?\((?:Cth)\)\s+(?:ss?|sch|regs?|cl)\s[^|]{1,40}\|\|)/));
   return apart.map((one) => one.split("||").map((cell) => cell.trim())).filter((cells) => cells.length >= 3 && !/^引用$/.test(cells[0].replace(/[“”"*\s]/g, "")))
     .map((cells) => ({ citation: cells[0].replace(/^[\s\-•*\d.)]+(?=[A-Z])/, "").replace(/[*_]/g, "").replace(/^“|”$/g, ""), claim: cells[1], quote: cells.slice(2).join("||").replace(/^[“”"'‘\s]+|[“”"'’\s]+$/g, "") }));
 }
