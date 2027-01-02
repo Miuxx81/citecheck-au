@@ -2,11 +2,12 @@
 // reasoning, and it under-claims: what it is unsure of goes to a person.
 import { once } from "./once.js";
 import { follow } from "./follow.js";
-import { units, wordFor } from "./statute.js";
+import { related, shared } from "./related.js";
+import { namesake, trail, units, wordFor } from "./statute.js";
 
 export const VERDICTS = {
   direct: { code: "direct", label: "Directly supported", meaning: "The proposition follows the wording of the provision." },
-  inferred: { code: "inferred", label: "Inferred", meaning: "The citation exists. The proposition is in your own words: check that it means the same as the provision." },
+  inferred: { code: "inferred", label: "Inferred", meaning: "The citation exists. The proposition is general or in your own words: check that it means the same as the provision." },
   no_basis: { code: "no_basis", label: "No basis found", meaning: "The law or pinpoint does not exist, or the provision does not say this." },
   unverifiable: { code: "unverifiable", label: "Cannot verify", meaning: "The source could not be read. No finding is made." },
 };
@@ -137,13 +138,13 @@ const clip = (text, most = 110) => (text.length > most ? `${text.slice(0, most -
 const listed = (words, most) => words.slice(0, most).map((word) => `“${clip(word)}”`).join(", ");
 
 /** Every rule of the Act with its words, made once. rare() weighs a word by how seldom the Act uses it. */
-const GUIDE = /^(?:Guide to|(?:Simplified )?outline of|Overview of|What this (?:Part|Division|Chapter) is about)/i;
+const GUIDE = /^(?:(?:A )?guide to|List of|Table of|(?:Simplified )?outline of|Overview of|What this (?:Part|Division|Chapter) is about)/i;
 const INDEXES = new WeakMap();
 export function indexOf(act) {
   if (!INDEXES.has(act)) {
     const seen = new Map();
     // Notes, guides and outlines explain the law. They are no rule to cite.
-    const rules = act.provisions.filter(({ covering, heading }) => !covering && !GUIDE.test(heading)).flatMap(units).map((unit) => { const text = textOf(unit.lines.filter((line) => line.kind !== "note" && !/^Note(?: \d+)?:/.test(line.text))); return { ...unit, text, terms: contentTerms(text) }; });
+    const rules = act.provisions.filter(({ covering, heading, at }) => !covering && ![heading, ...Object.values(at).map((place) => place?.title)].some((title) => GUIDE.test(title || ""))).flatMap(units).map((unit) => { const text = textOf(unit.lines.filter((line) => line.kind !== "note" && !/^Note(?: \d+)?:/.test(line.text))); return { ...unit, text, terms: contentTerms(text) }; });
     for (const { terms } of rules) for (const term of terms.keys()) seen.set(term, (seen.get(term) || 0) + 1);
     INDEXES.set(act, { rules, rare: (term) => Math.log(1 + rules.length / (1 + (seen.get(term) || 0))) });
   }
@@ -218,6 +219,7 @@ export function assess(written, located, act) {
   path.left = withoutCounterparts(path.left, marks);
   const share = overlap(terms, contentTerms(`${located.heading || ""} ${text}`), rare);
   const findings = [];
+  let better = null;
   const find = (verdict, basis, ...reasons) => findings.push({ verdict, basis, reasons });
 
   // Every amount and period must be in the text, and every quotation, exactly.
@@ -239,7 +241,21 @@ export function assess(written, located, act) {
   else if (share >= 0.4) {
     const why = explain(path, marks);
     find("inferred", marks.some((mark) => mark.kind === "none") ? "words added" : path.order ? "order differs" : path.left.length ? "words left out" : path.extra.length ? "own words" : "partial wording", ...(why.length || findings.length ? why : [terms.size >= 3 ? "Related provision. The proposition is not stated in these terms." : "The proposition is too short to compare."]));
-  } else find("no_basis", "different topic", "The provision has few words in common with the proposition.", ...explain({ ...path, order: false, left: [] }, marks));
+  } else {
+    // A general proposition has few of the provision's words, and can still be right. It has no
+    // basis here when the provision and its headings are about something else, or when another
+    // provision plainly says it.
+    const around = { headings: `${trail(provisions[0]).slice(0, -1).join(" ")} ${located.heading || ""}`, text: provisions.map((provision) => textOf(provision.lines)).join(" ") };
+    better = findElsewhere(act, { claim, terms, quotes: [], share, skip: located.lines });
+    const why = explain({ ...path, order: false, left: [] }, marks);
+    const other = provisions.length === 1 && namesake(act, provisions[0]);
+    if (other && shared(own, other.heading) > shared(own, provisions[0].heading) && shared(own, `${trail(other).join(" ")} ${textOf(other.lines)}`) > shared(own, `${around.headings} ${around.text}`)) {
+      const pin = `sch ${other.schedule} s ${other.number}`;
+      better = [better.find((one) => one.pin.startsWith(pin)) || { strong: true, pin, heading: other.heading, exact: false, text: clip(other.lines.map((line) => `${line.label ? `${line.label} ` : ""}${line.text}`).join(" "), 420) }, ...better.filter((one) => !one.pin.startsWith(pin))].map((one, i) => (i ? one : { ...one, strong: true }));
+    }
+    if (better.some((one) => one.strong) || !related(own, around)) find("no_basis", "different topic", "The provision has few words in common with the proposition.", ...why);
+    else find("inferred", "few words in common", ...why);
+  }
 
   // Another subsection in the same citation can cut this one down.
   const limit = groups.length > 1 && groups.map((rule) => normalise(textOf(rule))).find((other) => /^however\b|\b(?:does|do) not apply\b/.test(other));
@@ -250,7 +266,7 @@ export function assess(written, located, act) {
 
   findings.sort((a, b) => RANK.indexOf(a.verdict) - RANK.indexOf(b.verdict));
   const { verdict, basis } = findings[0];
-  const elsewhere = verdict === "direct" ? [] : findElsewhere(act, { claim, quotes: lost, terms, share, skip: located.lines });
+  const elsewhere = verdict === "direct" ? [] : better || findElsewhere(act, { claim, quotes: lost, terms, share, skip: located.lines });
   const review = { inferred: ["Read the provision and decide."], direct: basis === "close wording" ? ["Wording matched. Meaning is not assessed."] : [], no_basis: [elsewhere.length ? "Check the suggested provision." : "Read the provision: it may use other words for the same thing."] }[verdict];
   return { verdict, basis, reasons: findings.filter((item) => item.verdict !== "direct" || verdict === "direct" || item.basis === "verbatim").flatMap((item) => item.reasons), review, omitted: path.left, marks, elsewhere };
 }
@@ -305,7 +321,10 @@ function findElsewhere(act, { claim, quotes, terms, share = 0, skip = [] }) {
   // A provision whose words the proposition follows comes first. Of two equal fits, the shorter wins.
   const order = (a, b) => b.score - a.score || a.rule.text.length - b.rule.text.length;
   for (const item of found.sort(order).slice(0, 12)) if (follow(claim, rulesOf(item.rule.lines), item.rule.provision.heading).follows) item.score += 1;
-  return found.sort(order).slice(0, 3).map(({ rule }) => ({
+  // strong: it says the same, or nearly all of a proposition of some length.
+  const strong = ({ score }) => score > 1 || (terms.size >= 5 && score >= 0.75);
+  return found.sort(order).filter((item) => strong(item) || shared(claim, item.rule.provision.heading)).slice(0, 3).map(({ rule, score }) => ({
+    strong: strong({ score }),
     pin: pinOf(rule), heading: rule.provision.heading, exact: quotes.length > 0,
     text: clip(rule.lines.map((line) => `${line.label ? `${line.label} ` : ""}${line.text}`).join(" "), 420),
   }));

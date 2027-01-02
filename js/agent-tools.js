@@ -26,7 +26,7 @@ export function brief(report) {
     kindOfSource: report.category.label, checked: `${report.content.label}. ${report.content.why}`,
     verdict: report.verdict.code, meaning: `${report.verdict.label}. ${report.verdict.meaning}`, why: report.verdict.reasons, forThePerson: report.verdict.review, needsPerson: report.verdict.needsReview,
     source: sourceOf(report), notices: report.notices.map((notice) => notice.text), provision: plainText(report.text),
-    readAs: report.readAs, didYouMean: report.suggestions, ifAnotherYearWasMeant: report.related, closerProvisions: report.elsewhere.map(({ pin, heading, exact, text }) => ({ pin, heading, holdsTheQuotation: exact, text })),
+    readAs: report.readAs, didYouMean: report.suggestions, ifAnotherYearWasMeant: report.related, sameNumberInTheSchedule: report.namesake || undefined, closerProvisions: report.elsewhere.map(({ pin, heading, exact, text }) => ({ pin, heading, holdsTheQuotation: exact, text })),
     aglc4: report.form?.applies ? { corrected: report.form.corrected, italics: "between asterisks", fixes: report.form.issues.filter((issue) => issue.level === "fix").map((issue) => `r ${issue.rule}: ${issue.message}`) } : null,
   };
 }

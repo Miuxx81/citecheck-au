@@ -21,7 +21,7 @@ Three optional AI agents give a second reading on the visitor's own key. It is a
 | Finding | Given when |
 | --- | --- |
 | Directly supported | The proposition follows the wording of the provision, in order. Nothing is added. No condition, exception, figure or "not" is omitted |
-| Inferred | The citation exists and the provision is related, but the proposition is in other words. A person must check that the meaning is the same. Each difference is listed |
+| Inferred | The citation exists and the provision is related, but the proposition is general or in other words. A person must check that the meaning is the same. Each difference is listed |
 | No basis found | The law or pinpoint does not exist, a quotation or figure is missing, "must" is cited where the law says "may", or the provision concerns another matter |
 | Cannot verify | A source whose content is not checked, such as a case, State law or an article, or a source that did not open |
 
@@ -32,6 +32,8 @@ Every proposition gets one of these four. With no proposition there is no findin
 only whether the citation exists. A person's decision uses the same four.
 
 ## Test results
+
+### Content
 
 These are not an accuracy rate. The test is small, an AI assistant wrote and labelled it, and no
 lawyer has reviewed it. `npm run evaluate` runs it on the live Register: 192 propositions on 36
@@ -54,6 +56,23 @@ exist. They were written in three sets, and the rules were changed after each.
 
 The same command also breaks real sentences on purpose: it drops a "not", a condition or an
 exception, or swaps words. None of about 47,000 broken sentences is called "directly supported".
+
+### General propositions
+
+A right citation can carry a general proposition. Until 3 January 2027 the site called 42 of 48 of
+these "no basis found". `js/related.js` now tells a general proposition from a provision on another
+matter: the two must meet in the headings, and in a third of the proposition's subject words. First
+runs, with the same propositions also set against a provision of another Act:
+
+| Set, in the order written | Right citation, not called "no basis found" | Wrong Act, called "no basis found" |
+| --- | --- | --- |
+| Second, 24 | 23 of 24 | – |
+| Third, 36 on new provisions | 30 of 36 | 34 of 35 |
+| Fourth, 36 on new provisions | 34 of 36 | 32 of 35 |
+
+The first set was used to write the rule, and the word families were widened after the third. Of 46
+exact propositions set against another section of the same Act, 36 are called "no basis found" and
+10 "inferred". The sets are in `tests/evaluation/general.mjs`.
 
 ### Citations found in text
 
@@ -116,6 +135,7 @@ node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 | `js/footnotes.js`, `js/docx.js`, `js/list.js` | Essays, footnotes, tables and AI answers: "ibid" and "(n 5)" followed to their source, text read from a Word file, and the bar that counts and filters results |
 | `js/search.js`, `js/suggest.js` | Fuzzy search for an Act by a misspelt, shortened or partial name. A name is matched only when it can be one Act and no other. The rest are suggestions |
 | `js/frl.js`, `js/epub.js`, `js/statute.js` | The Register's API, its EPUB files, and sections with positions |
+| `js/related.js` | Whether a provision is about the same thing as a general proposition |
 | `js/follow.js`, `js/support.js`, `js/checker.js` | Whether a claim follows the text, the verdict, and one check from start to finish |
 | `js/desk.js` | Findings, model readings and people's decisions, kept apart |
 | `js/agent-tools.js`, `site-actions.js`, `bridge/` | What agents may do, here and from other sites |

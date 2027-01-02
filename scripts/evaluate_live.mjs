@@ -6,6 +6,7 @@ import { readEpub } from "../js/epub.js";
 import { Register } from "../js/frl.js";
 import { parseAct } from "../js/statute.js";
 import { CASES, dangerous, wrong } from "../tests/evaluation/cases.mjs";
+import { GENERAL, GENERAL_FINAL, GENERAL_LAST, GENERAL_LATER, misplaced } from "../tests/evaluation/general.mjs";
 import { FINAL } from "../tests/evaluation/final.mjs";
 import { breakAct } from "../tests/evaluation/mutate.mjs";
 import { UNSEEN } from "../tests/evaluation/unseen.mjs";
@@ -29,6 +30,23 @@ for (const [name, cases] of [["first set", CASES], ["second set", UNSEEN], ["thi
   }
   console.log(`\n${name}: ${cases.length} claims`);
   console.table(table);
+}
+
+// Right but general propositions must not be called "no basis found". Propositions set against the
+// wrong provision should be.
+const supported = [...CASES, ...UNSEEN, ...FINAL].filter(([truth]) => truth === "supported").map(([, citation, claim]) => [citation, claim]);
+const { others, same } = misplaced(supported);
+const { others: loose } = misplaced([...GENERAL, ...GENERAL_LATER]);
+const { others: last } = misplaced(GENERAL_LAST);
+const { others: final } = misplaced(GENERAL_FINAL);
+for (const [name, cases, want] of [["general, first half", GENERAL, "inferred"], ["general, second half", GENERAL_LATER, "inferred"], ["general, third set", GENERAL_LAST, "inferred"], ["third set, provision of another Act", last, "no_basis"], ["general, fourth set", GENERAL_FINAL, "inferred"], ["fourth set, provision of another Act", final, "no_basis"], ["exact words, provision of another Act", others, "no_basis"], ["general words, provision of another Act", loose, "no_basis"], ["exact words, another provision of the same Act", same, "no_basis"]]) {
+  const table = {};
+  for (const [citation, claim] of cases) {
+    const { verdict, elsewhere } = await checker.check({ citation, claim });
+    table[verdict.code] = (table[verdict.code] || 0) + 1;
+    if (verdict.code !== want) console.log(`${verdict.code} [${verdict.basis}] ${citation}: ${claim} | ${elsewhere.map(({ pin }) => pin).join(", ")}`);
+  }
+  console.log(`${name}: ${cases.length} propositions, ${JSON.stringify(table)}\n`);
 }
 
 let sentences = 0;
