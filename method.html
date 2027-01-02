@@ -36,7 +36,9 @@
       <div><dt>Form only, content not checked</dt><dd>Cases, State, Territory and foreign law, Bills, treaties and all secondary sources. A right form does not show that the source exists, or that its author, title or page is right. Cases link to AustLII, which is not opened.</dd></div>
       <div><dt>Missing details</dt><dd>Marked in braces, such as {publisher}. They are never filled in.</dd></div>
       <div><dt>Italics</dt><dd>Checked only in text pasted with its italics, or in a Word file. The file is read in this browser.</dd></div>
-      <div><dt>Suggested names</dt><dd>Acts with a name close to the one typed, not regulations. None is checked until you choose it.</dd></div>
+      <div><dt>Text</dt><dd>In an essay, a table or an AI answer, each citation is checked with the proposition it stands for. A section with no law beside it is read under the Act in its sentence or heading, or the only law in the text, and the result says so. In any other case it is listed as not checked.</dd></div>
+      <div><dt>Untidy names</dt><dd>A name that is misspelt, shortened or without its year is matched only when it can be one Act and no other, and the result says so. Otherwise close names are listed, and none is checked until you choose it. Acts only, not regulations.</dd></div>
+      <div><dt>Wrong year</dt><dd>The citation is checked as typed. Acts of the same name in another year are checked beside it. The finding stays with the citation as typed.</dd></div>
       <div><dt>Not assessed</dt><dd>Judicial interpretation, and definitions in other sections.</dd></div>
       <div><dt>Privacy</dt><dd>The Register receives only the name of the law. Propositions stay in the browser unless the assistant is used. Checks are cleared when the tab closes. If “Keep checks on this computer” is ticked, propositions, provision text and the laws looked up stay in this browser until cleared.</dd></div>
     </dl>
@@ -68,6 +70,22 @@
         <tr><th scope="row">Misspelt or shortened names of Acts, second</th><td>31 of 34</td></tr>
       </tbody>
     </table>
+    <h2>Test results: citations found in text</h2>
+    <p>Right means the law and the pinpoint are both right. The rules were corrected after each set, so all of them pass today.</p>
+    <table>
+      <thead><tr><th scope="col">Set, in the order written</th><th scope="col">Right on first run</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Essay paragraphs, four sets</th><td>25 of 32, 30 of 34, 30 of 32, 41 of 42</td></tr>
+        <tr><th scope="row">489 citations written by five AI models, in brackets</th><td>478 of 489</td></tr>
+        <tr><th scope="row">The same, in the AI answers they came from</th><td>486 of 489</td></tr>
+        <tr><th scope="row">Lists, tables and AI answers, three sets</th><td>34 of 36, 34 of 36, 20 of 26</td></tr>
+      </tbody>
+    </table>
+    <dl class="rows">
+      <div><dt>New layouts</dt><dd>The set with 20 of 26 had layouts the site had not met. Expect more errors in an unusual layout, and compare the list with your text.</dd></div>
+      <div><dt>Wrong law</dt><dd>In about 120,000 generated citations, tidy and untidy, none was read as another law. They follow patterns the rules were written for.</dd></div>
+      <div><dt>Error found in testing</dt><dd>In the AI answers, 370 passages of plain text were first listed as sources. None is now.</dd></div>
+    </dl>
   </main>
   <footer>
     <p>Not legal advice. Independent of the Register, AustLII and the publishers of AGLC. <a href="https://github.com/Miuxx81/citecheck-au" rel="noopener">Source code</a>, Apache 2.0.</p>

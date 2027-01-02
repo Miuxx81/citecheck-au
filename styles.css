@@ -136,10 +136,24 @@ mark.lit { background: #EFDFB8; }
 .choices { display: grid; gap: 0.2rem; justify-items: start; }
 .choices .plain { text-align: left; font-size: 1rem; }
 
+/* A long list is laid out as it comes into view. */
+#result > .finding:nth-child(n + 8), .entry:nth-child(n + 8) { content-visibility: auto; contain-intrinsic-size: auto 30rem; }
+
 /* A list of footnotes: the count, then an entry for each source */
 .summary { display: grid; gap: 0.8rem; }
 .summary h2 { font-size: 1.25rem; }
 .summary .plain { min-height: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chip { display: inline-flex; align-items: baseline; gap: 0.5rem; padding: 0.3rem 0.7rem; min-height: 0; font-size: 0.875rem; font-weight: 500; border: 1px solid var(--rule); color: var(--ink); background: #fff; }
+.findings .chip { font-weight: 600; color: var(--finding); border-color: currentColor; padding: 0.45rem 0.85rem; font-size: 0.9375rem; }
+.chip .count { font-variant-numeric: tabular-nums; font-weight: 700; }
+.chip[aria-pressed="true"], .chip[aria-pressed="true"]:hover { background: var(--navy); border-color: var(--navy); color: #fff; }
+.findings .chip[aria-pressed="true"], .findings .chip[aria-pressed="true"]:hover { background: var(--finding); border-color: var(--finding); }
+.chip:disabled { opacity: 0.45; cursor: default; }
+.table summary { cursor: pointer; color: var(--navy); }
+.table[open] { flex-basis: 100%; }
+.another { border: 1px dashed var(--finding); border-radius: 4px; padding: 0.8rem 1rem; }
+.entry .claim { font-family: var(--serif); font-size: 1rem; }
 table { border-collapse: collapse; }
 :is(.summary, .method) :is(th, td) { text-align: left; vertical-align: baseline; padding: 0.5rem 1rem 0.5rem 0; border-top: 1px solid var(--rule); font-weight: 400; }
 :is(.summary, .method) :is(thead, tfoot) th { font-weight: 600; }
@@ -151,6 +165,7 @@ table { border-collapse: collapse; }
 .entry ul { border-left: 2px solid var(--gold); padding-left: 0.75rem; display: grid; gap: 0.15rem; font-size: 0.875rem; }
 .entry[data-content="checked"] { --finding: #2F5D46; }
 .entry[data-content="cannot"] { --finding: #96382B; }
+.entry[data-finding="unverifiable"] { --finding: #5B6373; }
 .entry > :is(p, ul, details) { overflow-wrap: anywhere; font-size: 0.875rem; }
 .entry > .exhibit { font-size: 0.8125rem; }
 .entry > .law { font-size: 1.0625rem; }

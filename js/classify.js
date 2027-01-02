@@ -63,7 +63,7 @@ export function classify(text) {
   if (has(/^(?:above|below)\s+(?:nn?|notes?|parts?|pt|ch|chapter|pp?|pages?)\b/i) && !has(/^above (?:n|note|fn)\.? ?\d+(?:,? *(?:at )?[[\]\d, –-]+)?$/i)) return "within";
   if (has(/\(\s*n\s*\d+\s*\)|\b(?:above|supra)\s+(?:n|note|fn)\.?\s*\d+|,?\s\bn\s\d+\b(?!\s*(?:UNTS|CLR))|\b(?:op|loc)\.?\s?cit\b/i)) return "again";
   if (has(/^Transcript of Proceedings\b|\bHCATrans\b/i)) return "transcript";
-  if (has(/\bParliamentary Debates\b|\bHansard\b|^Second Reading Speech\b/i) || (has(CHAMBER) && !quoted && !has(/\bSubmission|\bEvidence|Committee|Report\b/))) return "hansard";
+  if (has(/\bParliamentary Debates\b|\bHansard\b|^Second Reading Speech\b/i) || (has(CHAMBER) && !has(/\bAct\*? (?:18|19|20)\d\d\b|\bConstitution\b/) && !quoted && !has(/\bSubmission|\bEvidence|Committee|Report\b/))) return "hansard";
   if (has(/^Evidence to\b|\bSubmission (?:No\.? ?\d+ )?to\b|\bSubmission No\b/i)) return "submission";
   if (has(/^(?:Revised |Supplementary )?Explanatory (?:Memorandum|Statement|Notes?)\b/i)) return "explanatory";
   if (!has(TREATY) && has(/^(?:[\w ]+ )?(?:Agreement|Contract|Deed|Lease|Memorandum of Understanding)\b.*\b(?:between|dated)\b/i) && !quoted) return "private";

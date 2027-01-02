@@ -12,8 +12,10 @@ export const plural = (unit) => UNITS.find(([one]) => one === unit)?.[1] || unit
 const UNIT_OF = Object.fromEntries(UNITS.flatMap(([one, many, ...others]) => [[one, one], [many, many], ...others.map((word) => [word, /s$/.test(word) && word !== "subs" ? many : one])]));
 const UNIT = Object.keys(UNIT_OF).sort((a, b) => b.length - a.length).join("|").replace(/[-§]/g, "\\$&");
 const NUMBER = "(?:\\d+[A-Z]{0,8}(?:\\.\\d+[A-Z]{0,3})*|[IVXLC]+[A-Z]{0,3}|[A-Z])";
+// "s 9-5" is one section of the GST Act. In "ss 9-5–9-10" the longer dash makes the span.
+const HYPHENED = "\\d+-\\d+[A-Z]{0,3}";
 const SUBS = "(?:\\s?\\([0-9]{1,3}[A-Z]{0,3}\\)|\\s?\\([a-zA-Z]{1,5}\\))";
-const TOKEN = new RegExp(`^(?:[,;]\\s*)?(?:(and|&|or)\\s+)?(?:at\\s+)?(?:(${UNIT})(\\.?)(\\s*))?(${NUMBER})?((?:${SUBS})*)(?:\\s*([–—-]|to)\\s*(${NUMBER})?((?:${SUBS})*))?(?=$|[\\s,;])`, "i");
+const TOKEN = new RegExp(`^(?:[,;]\\s*)?(?:(and|&|or)\\s+)?(?:at\\s+)?(?:(${UNIT})(\\.?)(\\s*))?(${HYPHENED}(?=(?:${SUBS})*\\s*(?:[–—-]|to\\b))|${NUMBER})?((?:${SUBS})*)(?:\\s*([–—-]|to)\\s*(${HYPHENED}|${NUMBER})?((?:${SUBS})*))?(?=$|[\\s,;])`, "i");
 const TURNED = new RegExp(`^((?:${UNIT})(?:\\.?\\s+|\\.|(?=\\d))${NUMBER}(?![a-z]{2}).*?)\\s+(?:of|in|under)\\s+(?:the\\s+)?(.*(?:Act|Regulations?|Rules?|Code|Constitution)\\b.*)$`, "i");
 const INSTRUMENT = /\b(Acts?|Regulations?|Rules?|Code|Ordinance|Determination|Order|Standards?|Instrument|Principles|Bill|By-?laws?|Declaration|Notice)\b/i;
 
@@ -24,12 +26,17 @@ const loose = (codes) => codes.sort((a, b) => b.length - a.length).map((code) =>
 const PARALLEL = new RegExp(`\\s*[;,=]?\\s*(?:[([](?:18|19|20)\\d\\d[)\\]]\\s*(?:\\d{1,3}\\s+)?|\\d{1,3}\\s+)(?:${loose([...Object.keys(SERIES), ...Object.keys(COURTS)])})\\.?\\s+\\d{1,5}(?![\\d])`, "g");
 const US = new RegExp(`^(.+?)(,?)\\s+(\\d+)\\s+(${loose([...US_SERIES])})\\.?\\s+(\\d+)(?:,\\s*([\\d–-]+))?\\s*\\(([^()]*?)\\s*((?:17|18|19|20)\\d\\d)\\)\\s*(.*)$`);
 
+/** A case's year, report and page, or year, court and number, anywhere in a text. */
+export const CASE_AT = new RegExp(`[([](?:1[67]|18|19|20)\\d\\d[)\\]]\\s*(?:\\d{1,3}\\s+)?(?:${loose([...Object.keys(SERIES), ...Object.keys(COURTS)])})\\.?\\s+\\d{1,5}(?![\\dA-Za-z])`, "g");
+/** A jurisdiction straight after a law's year: "(Cth)", "(New South Wales)", "Cth". */
+export const JURISDICTION_AT = /^[\s,]*(?:\(\s*(Cth|C[’']th|Commonwealth|ACT|NSW|NT|Qld|SA|Tas|Vic|WA|Australian Capital Territory|New South Wales|Northern Territory|Queensland|South Australia|Tasmania|Victoria|Western Australia|UK|United Kingdom|NZ|New Zealand|US|Canada|Singapore|HK|Hong Kong|Imp|[A-Z][a-z]+(?: [A-Z][a-z]+)?)\.?\s*\)|\b(cth|NSW|Vic|Qld|SA|WA|Tas|ACT|NT)\b(?!\s+(?:Act|Court|Supreme)\b))/i;
+
 const LATE_YEAR = new RegExp(`^(.+?),?\\s+(\\d{1,3})\\s+(${loose(Object.keys(SERIES))})\\.?\\s+(\\d+(?:,\\s*[\\d–-]+)?)\\s*\\(((?:18|19|20)\\d\\d)\\)(.*)$`);
 
 /** AGLC separates the sources in one footnote with semicolons, and a new signal starts a sentence (r 1.1.3). */
 export function splitCitations(text) {
   const masked = String(text).replace(/‘[^‘’]*(?:’\w[^‘’]*)*’|“[^”]*”|\([^()]*\)|<[^>]*>/g, (all) => all.replace(/;/g, "\u0001"));
-  const parts = masked.split(/;|(?<=\w[\])’”>]*)\.\s+(?=(?:See|But see|Cf)\b)/).map((part) => part.replace(/\u0001/g, ";").trim()).filter(Boolean);
+  const parts = masked.split(/;(?!\s*Ex parte\b)|(?<=\w[\])’”>]*)(?<!^\s*\d{1,4})\.\s+(?=(?:See|But see|Cf)\b)/).map((part) => part.replace(/\u0001/g, ";").trim()).filter(Boolean);
   // "(1992) 175 CLR 1; [1992] HCA 23" is one case cited twice, not two sources.
   return parts.reduce((all, part) => (all.length && /^[([](?:18|19|20)\d\d[)\]]\s*(?:\d+\s+)?[A-Z]/.test(part) && /[([](?:18|19|20)\d\d[)\]]\s*(?:\d+\s+)?[A-Z]/.test(all.at(-1)) ? [...all.slice(0, -1), `${all.at(-1)}; ${part}`] : [...all, part]), []);
 }
@@ -62,11 +69,18 @@ const HISTORY = /,?\s*\(?\b(as (?:amended|repealed|inserted|enacted|at)\b.*|(?:l
 const STATES = ["ACT", "NSW", "NT", "Qld", "SA", "Tas", "Vic", "WA"];
 
 /**
+ * :param law: The Act's name, when it is already known. Then its words are not read for
+ *   anything else: the Senate (Quorum) Act 1991 is not a debate in the Senate.
  * :param italicsShown: True when the text around this citation shows italics, so that missing ones count.
  * :return: {type, category, text, signal, short, clause, ...}. type is "legislation", "case",
  *   "other", "unknown" or "empty".
  */
-export function parseCitation(input, { italicsShown = false } = {}) {
+export function parseCitation(input, { italicsShown = false, law: known = null } = {}) {
+  if (known) {
+    const year = known.match(/\d{4}$/)?.[0] || "";
+    const cite = parseCitation(String(input).replace(known, `Known Act ${year}`), { italicsShown });
+    return { ...cite, raw: String(input), text: cite.text.replace(`Known Act ${year}`, known), title: cite.title === "Known Act" ? known.slice(0, -5) : cite.title };
+  }
   const base = unwrap(input);
   let { text } = base;
   base.italicsShown = italicsShown || base.italics.length > 0;
@@ -96,7 +110,12 @@ export function parseCitation(input, { italicsShown = false } = {}) {
 
 function readConstitution(text) {
   const match = text.match(/^((?:The )?(?:Australian |Commonwealth )?Constitution(?! Act\b)|Commonwealth of Australia Constitution Act(?: 1900)?(?: \((?:Cth|Imp)\))?)(?=$|[\s,])\s*(?:\(Cth\)\s*)?(.*)$/);
-  return match && { type: "legislation", constitution: true, title: match[1], year: null, jurisdiction: "Cth", ...readPinpoint(match[2]) };
+  if (!match) return null;
+  const [, title, after] = match;
+  const pin = readPinpoint(after.replace(/^,?\s*63 (?:&|and) 64 Vict(?:oria)?\.?,?\s*(?:ch?\.?\s*12)?,?\s*/i, "").replace(/^covering\s+/i, ""));
+  // Clauses 1 to 9 of the Act of 1900 are not sections of the Constitution, which is set out in clause 9.
+  const covering = pin.pins.length > 0 && pin.pins.every((one) => !one.container && (one.unit === "cl" || (one.unit === "s" && /\(Imp\)/.test(title))) && /^[1-9]$/.test(one.number));
+  return { type: "legislation", constitution: true, covering, title, year: null, jurisdiction: "Cth", ...pin, pins: covering ? pin.pins.map((one) => ({ ...one, covering })) : pin.pins };
 }
 
 function readLegislation(text) {
@@ -179,12 +198,19 @@ export function readPinpoint(input) {
   const within = {};
   let last = null;
   while (rest && written.length < 40) {
-    const token = rest.match(TOKEN);
+    let token = rest.match(TOKEN);
+    // "s 340(1) – A person must not" and "s 13G – 5 years": words after a dash, not the end of a span.
+    const dashed = token?.[7] && token[0].search(/\s[–—-]\s/);
+    if (dashed > 0 && token[8] && /^\d/.test(token[5] || "") && (!/^\d/.test(token[8]) || (!/^(?:ss|regs|rr|cls|arts)$/i.test(token[2] || "") && /^\s+[a-z]{3,}/.test(rest.slice(token[0].length))))) token = rest.slice(0, dashed).match(TOKEN);
     if (!token || (!token[5] && !token[6])) break;
     const [all, joiner, unitWord, dot, gap, numberRaw, subsRaw, dash, toNumber, toRaw] = token;
     const unit = unitWord ? UNIT_OF[unitWord.toLowerCase()] : null;
     const one = unit ? singular(unit) : last?.unit;
     if (!one) break;
+    // "s 5 cites nothing", "s 5, a court may": a word after a pinpoint is not another number.
+    if (!unitWord && numberRaw && !/^\d/.test(numberRaw) && !(last?.container && /^[IVXLC]+[A-Z]*$/.test(numberRaw))) break;
+    // "s 5B applies" is not "app lies", and "part is" has no number.
+    if (unitWord && numberRaw && !/^\d/.test(numberRaw) && ((!gap && !dot) || !/^(?:[A-Z]{1,8}|[ivxlc]+[a-h]?)$/.test(numberRaw))) break;
     let number = numberRaw?.toUpperCase() || null;
     let subs = toSubs(subsRaw);
     let to = toNumber || toRaw ? { number: toNumber?.toUpperCase() || null, subs: toSubs(toRaw) } : null;
@@ -194,6 +220,13 @@ export function readPinpoint(input) {
       number = `${number}-${to.number}`;
       if (to.subs.length) subs = to.subs;
       to = null;
+    }
+    // "s 6 subsection 1" and "s 6 paragraph (a)" are parts of s 6.
+    if (unitWord && last && !last.container && !to && (one === "sub-s" || one === "para") && (number || subs.length)) {
+      last.subs = [...last.subs, ...(number ? [/^\d/.test(number) ? number : number.toLowerCase()] : []), ...subs];
+      written.push({ merged: true, unit: last.unit, number: last.number, subs: last.subs });
+      rest = rest.slice(all.length).trim();
+      continue;
     }
     if (!unitWord && !number && last) subs = inheritSubs(last.subs, subs);
     if (to?.number) to.full = fullNumber(number || last?.number, to.number);

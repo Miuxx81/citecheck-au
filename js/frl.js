@@ -1,7 +1,7 @@
 // Reads Commonwealth legislation from the Federal Register of Legislation's public API. It is
 // free, needs no key and lets other sites' pages read it, so no server sits in between.
 
-import { NameSearch } from "./search.js";
+import { ActNames, NameSearch } from "./search.js";
 
 export const API = "https://api.prod.legislation.gov.au/v1";
 export const SITE = "https://www.legislation.gov.au";
@@ -20,8 +20,10 @@ const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 const carried = () => (carried.once ||= import("../data/titles.js").then(({ ACTS, FORMER }) => {
   const ids = new Map([...Object.entries(FORMER), ...Object.entries(ACTS)].map(([name, id]) => [name.toLowerCase(), id]));
   const now = new Map(Object.entries(ACTS).map(([name, id]) => [id, name]));
-  return { search: new NameSearch([...Object.keys(ACTS), ...Object.keys(FORMER)]), idOf: (name) => ids.get(name.toLowerCase()), nowOf: (name) => (FORMER[name] ? now.get(FORMER[name]) || null : null) };
-}).catch(() => ({ search: new NameSearch([]), idOf: () => null, nowOf: () => null })));
+  const all = [...Object.keys(ACTS), ...Object.keys(FORMER)];
+  const search = new NameSearch(all);
+  return { search, names: new ActNames(all, search), idOf: (name) => ids.get(name.toLowerCase()), nowOf: (name) => (FORMER[name] ? now.get(FORMER[name]) || null : null) };
+}).catch(() => ({ search: new NameSearch([]), names: new ActNames([]), idOf: () => null, nowOf: () => null })));
 
 export class Register {
   /**
@@ -110,6 +112,9 @@ export class Register {
     const old = await this.get(query("versions", { filter: `name eq ${quote(name)}`, orderby: "start desc", select: "titleId", top: 1 }));
     return old?.value?.length ? this.get(`${API}/titles('${old.value[0].titleId}')`) : null;
   }
+
+  /** The names of Acts, to recognise one in running text. */
+  async names() { return (await carried()).names; }
 
   /** Acts whose name is close to this one: [{name, now, exact}]. Only a suggestion. now is the present name of an Act that was renamed. */
   async suggest(text, limit = 5) {

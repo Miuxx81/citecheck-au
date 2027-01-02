@@ -1,5 +1,6 @@
 // Compares a proposition with the provision it cites. This is a comparison of wording, not legal
 // reasoning, and it under-claims: what it is unsure of goes to a person.
+import { once } from "./once.js";
 import { follow } from "./follow.js";
 import { units, wordFor } from "./statute.js";
 
@@ -37,7 +38,7 @@ export function normalise(text) {
 const FAMILY = { acquisition: "acquir", acquisitions: "acquir", contravention: "contraven", contraventions: "contraven", decision: "decid", decisions: "decid", receipt: "receiv", resolution: "resolv", revocation: "revok", application: "apply", applications: "apply", compliance: "comply", deception: "deceiv", deceptive: "deceiv", description: "describ", descriptions: "describ", exemption: "exempt", exemptions: "exempt", disposal: "dispos", failure: "fail", belief: "believ", believes: "believ", taxation: "tax", taxes: "tax", taxing: "tax" };
 
 /** A light stem, so "notifies", "notified" and "notification" count as one word. */
-export function stem(word) {
+export const stem = once((word) => {
   let w = word.toLowerCase().replace(/'s$|'$/, "");
   if (FAMILY[w]) return FAMILY[w];
   if (w.length <= 3) return w;
@@ -48,11 +49,11 @@ export function stem(word) {
     if (w.endsWith(end) && w.length - end.length >= 4) { w = w.slice(0, -end.length); break; }
   }
   return w.replace(/e$/, "").replace(/(.)\1$/, "$1");
-}
+});
 
 const words = (text) => normalise(text).match(/[a-z][a-z'-]*[a-z]|[a-z]/g) || [];
 
-export function contentTerms(text) {
+export const contentTerms = once((text) => {
   const terms = new Map();
   for (const word of words(text)) {
     for (const part of word.split("-")) {
@@ -63,7 +64,7 @@ export function contentTerms(text) {
     }
   }
   return terms;
-}
+});
 
 /** Take out quoted passages. AGLC uses single quotation marks; both kinds are read. */
 export function readQuotes(claim) {
@@ -138,7 +139,7 @@ const INDEXES = new WeakMap();
 export function indexOf(act) {
   if (!INDEXES.has(act)) {
     const seen = new Map();
-    const rules = act.provisions.flatMap(units).map((unit) => ({ ...unit, text: textOf(unit.lines), terms: contentTerms(textOf(unit.lines)) }));
+    const rules = act.provisions.filter((provision) => !provision.covering).flatMap(units).map((unit) => ({ ...unit, text: textOf(unit.lines), terms: contentTerms(textOf(unit.lines)) }));
     for (const { terms } of rules) for (const term of terms.keys()) seen.set(term, (seen.get(term) || 0) + 1);
     INDEXES.set(act, { rules, rare: (term) => Math.log(1 + rules.length / (1 + (seen.get(term) || 0))) });
   }
@@ -198,6 +199,7 @@ function compareForce(says, law) {
  */
 export function assess(written, located, act) {
   const claim = written.replace(/\s+/g, " ").trim();
+  if ((claim.match(/[^\x00-\u024f\u2000-\u20cf]/g) || []).length > (claim.match(/[A-Za-z]{2,}/g) || []).length) return { verdict: "unverifiable", basis: "another language", reasons: ["The proposition is not in English. Enter it in English to compare it."], review: ["Read the provision and decide."], omitted: [], marks: [], elsewhere: [] };
   const { rare } = indexOf(act);
   const lines = located.lines.filter((line) => line.kind !== "heading");
   const text = textOf(lines);

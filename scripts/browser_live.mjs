@@ -16,6 +16,31 @@ const TYPED = [
   [`${ACL} s 99`, "A consumer may recover three times the amount of the loss or damage.", "No basis found", true],
   ["Artificial Intelligence (Safety) Act 2024 (Cth) s 5", "A developer must register a high-risk system.", "No basis found", false],
 ];
+const ESSAY = `An entity must notify the Commissioner of an eligible data breach within 72 hours: Privacy Act 1988 (Cth) s 26WK(2). A person must not, in trade or commerce, engage in conduct that is misleading or deceptive (Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)). In Mabo v Queensland (No 2) (1992) 175 CLR 1, the High Court held that native title survived.
+
+The entity must give a copy of the statement to the Commissioner under the Privacy Act 1998 (Cth) s 26WK(2). This paragraph ends here.
+
+Nobody should rely on the Artificial Intelligence (Safety) Act 2024 (Cth) s 5.`;
+// An answer as AI assistants write it: bold, bullets, a list under an Act, and a table.
+const ANSWER = `## Short answer
+Yes, the company must notify.
+
+**Privacy Act 1988 (Cth)**
+- **s 26WK(2)**: an entity must give a copy of the statement to the Commissioner as soon as practicable
+- **s 6(1)** – defines “personal information”
+
+| Citation | What it says |
+| --- | --- |
+| Competition and Consumer Act 2010 (Cth) sch 2 s 18(1) | A person must not, in trade or commerce, engage in conduct that is misleading or deceptive |
+
+*This is general information only.*`;
+// Citations as people type them: with the sentence in front, without brackets or spaces, in other punctuation, with a letter missing.
+const UNTIDY = [
+  ["An entity must notify the Commissioner within 72 hours Privacy Act 1988 (Cth) s 26WK(2)", "Privacy Act 1988 (Cth) s 26WK(2).", "No basis found"],
+  ["privacy act 1988 cth s26wk(2)", "Privacy Act 1988 (Cth) s 26WK(2).", "No finding: citation exists"],
+  ["Privacy Act 1988（Cth）s 6（1）", "Privacy Act 1988 (Cth) s 6(1).", "No finding: citation exists"],
+  ["Privcy Act 1988 (Cth) s 6(1)", "Privacy Act 1988 (Cth) s 6(1).", "No finding: citation exists"],
+];
 mkdirSync(folder, { recursive: true });
 const server = address ? null : spawn("node", ["scripts/serve_site.mjs", ".", "--port", "8092"], { stdio: "ignore" });
 if (server) await new Promise((done) => setTimeout(done, 1500));
@@ -96,22 +121,50 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]
   for (const one of entries) console.log(`  ${one}`);
   say(entries.map((one) => one.split(":")[0]).join("; ") === "1 reported format; 2 ibid format; 3 act checked; 4 ibid checked; 5 journal format; 6 stateAct format; 7 again format; 8 again format; 9 unclassified cannot", `${name}: nine footnotes sorted by kind, and content checked for the Commonwealth Act only`);
   say(entries[0].endsWith("Mabo v Queensland (No 2) (1992) 175 CLR 1, 42.") && entries[6].endsWith("Citizen (n 5) 130.") && entries[4].includes("Melbourne University Law Review"), `${name}: AGLC4 forms corrected`);
-  const total = await page.locator(".summary tfoot tr").innerText();
-  say(total.replace(/\s+/g, " ") === "Total 2 6 1 5", `${name}: count by kind and status: ${total.replace(/\s+/g, " ")}`);
+  const total = await page.locator(".summary tfoot tr").evaluate((row) => [...row.cells].slice(1).map((cell) => cell.textContent).join(" "));
+  say(total === "2 6 1 5", `${name}: count by kind and status: ${total}`);
   await page.locator("#result").screenshot({ path: `${folder}/${name}-footnotes.jpg`, type: "jpeg", quality: 80 });
-  // A misspelt name: offered while typing, never swapped without asking.
+  // An essay: three citations in one paragraph, a wrong year, and an Act that does not exist.
+  await page.fill("#list", ESSAY);
+  await page.click("#check-button");
+  await finish(page);
+  const found = await page.locator("#result article").evaluateAll((all) => all.map((one) => [one.dataset.verdict || one.dataset.finding, (one.querySelector(".footnote .law") || one.querySelectorAll(".law")[0]).textContent.replace("Copy", "").replace(/^¶\d+/, "").trim(), (one.querySelector(".proposition, .claim")?.textContent || "").replace(/¶\d+$/, "")]));
+  for (const one of found) console.log(`  ${one.join(" | ")}`);
+  say(found.map(([code]) => code).join(" ") === "no_basis direct unverifiable no_basis no_basis", `${name}: five citations found in the essay, each with its own finding`);
+  say(found[0][1] === "Privacy Act 1988 (Cth) s 26WK(2)." && found[0][2] === "An entity must notify the Commissioner of an eligible data breach within 72 hours", `${name}: the proposition is kept apart from the Act's name`);
+  const other = await page.locator(".another").first().innerText();
+  say(/Privacy Act 1988 \(Cth\) s 26WK\(2\)/.test(other) && /Directly supported|Inferred/i.test(other), `${name}: Privacy Act 1998 → ${other.replace(/\s+/g, " ")}`);
+  const bar = await page.locator(".findings .chip").allInnerTexts();
+  await page.click('.chip[data-filter="no_basis"]');
+  const bad = await page.locator("#result article:visible").count();
+  await page.click('.chip[data-filter="year"]');
+  const justOne = await page.locator("#result article:visible").count();
+  await page.click("text=Show all");
+  say(bad === 3 && justOne === 1 && await page.locator("#result article:visible").count() === 5, `${name}: ${bar.map((text) => text.replace(/\s+/g, " ")).join(", ")}. Pressing them leaves ${bad}, then ${justOne}`);
+  await page.locator("#result").screenshot({ path: `${folder}/${name}-essay.jpg`, type: "jpeg", quality: 80 });
+  await page.fill("#list", ANSWER);
+  await page.click("#check-button");
+  await finish(page);
+  const answer = await page.locator("#result article").evaluateAll((all) => all.map((one) => `${one.querySelector(".number, .place")?.textContent || ""} ${(one.querySelector(".footnote .law") || one.querySelectorAll(".law")[0]).textContent.replace("Copy", "").trim()} [${one.dataset.verdict || one.dataset.finding}]`));
+  for (const one of answer) console.log(`  ${one}`);
+  say(answer.length === 4 && /s 26WK\(2\)/.test(answer[1]) && /s 6\(1\)/.test(answer[2]) && /sch 2 s 18\(1\).*direct/.test(answer[3]), `${name}: an AI answer with a list under an Act and a table`);
+  await page.locator("#result").screenshot({ path: `${folder}/${name}-answer.jpg`, type: "jpeg", quality: 80 });
+  // A misspelt name is offered while typing. One that can be only one Act is read as that Act, and the page says so.
   await page.check('[name="mode"][value="one"]');
   await page.fill("#claim", "");
   await page.fill("#citation", "");
   await page.locator("#citation").pressSequentially("privcy act s 6(1)");
   await page.waitForSelector("#suggestions li");
   const offered = await page.locator("#suggestions li").first().innerText();
-  await page.click("#check-button");
-  await finish(page);
-  const unswapped = await page.locator("#result .stamp").textContent();
-  await page.locator(".choices button").first().click();
-  await finish(page);
-  say(offered === "Privacy Act 1988 (Cth) s 6(1)" && unswapped === "Cannot verify" && /^No finding/.test(await page.locator("#result .stamp").textContent()) && (await page.inputValue("#citation")) === offered, `${name}: “privcy act” → ${unswapped}, offers ${offered}`);
+  for (const [typed, form, finding] of UNTIDY) {
+    await page.fill("#claim", "");
+    await page.fill("#citation", typed);
+    await page.click("#check-button");
+    await finish(page);
+    const got = [(await page.locator("#result .footnote .law").first().textContent()).replace("Copy", "").replace(/^\d+/, "").trim(), await page.locator("#result .stamp").first().textContent()];
+    say(got[0] === form && got[1] === finding, `${name}: “${typed}” → ${got.join(" ")}`);
+  }
+  say(offered === "Privacy Act 1988 (Cth) s 6(1)", `${name}: “privcy act” offers ${offered}`);
   await page.click('nav [data-view="record"]');
   await page.locator(".open").last().click();
   say(await page.isChecked('[name="mode"][value="one"]') && (await page.inputValue("#citation")).includes("s 18"), `${name}: a check opened from the record fills the form with what was asked`);

@@ -4,6 +4,7 @@
 // every word with a section that says the reverse. So a claim follows the text only when
 // its words line up with one sentence of it, left to right, with nothing added, and with
 // nothing left out that could change the meaning. Anything else goes to a person.
+import { once } from "./once.js";
 import { NUMBER_WORDS, normalise, stem } from "./support.js";
 
 // Words that carry no meaning of their own here.
@@ -17,7 +18,7 @@ const REFERENCE = "(?:sub)?(?:section|paragraph|clause|part|division|schedule|re
 const WORD = new RegExp(`\\b${REFERENCE}+[0-9(][0-9a-z().-]*|\\$?\\d[\\d,]*(?:\\.\\d+)?(?:\\s*(?:million|billion))?|%|[a-z]+(?:-[a-z]+)*(?:'[a-z]+)?`, "g");
 
 /** Split text into comparable words, each with its place in the text. */
-export function tokens(text) {
+export const tokens = once((text) => {
   const plain = normalise(text.replace(/[\u2012-\u2015]/g, " "))
     .replace(/\b(?:(?:is|are) (?:required|obliged) to|(?:has|have) to)\b/g, (all) => "must".padEnd(all.length)).replace(/\bper cent\b/g, "%".padEnd(8));
   const out = [];
@@ -35,7 +36,7 @@ export function tokens(text) {
   // "May not" and "must not" are the same bar.
   out.forEach((token, i) => { if (token.key === "may" && out[i + 1]?.key === "not") token.key = "must"; });
   return out;
-}
+});
 
 /** Drop a claim's own pointer to its source: "Section 26WK requires that …". */
 const withoutPointer = (claim) => claim.replace(/^\s*(?:under|pursuant to|according to|by|in)?\s*(?:the\s+)?(?:sections?|ss?|sub-?sections?|regulations?|reg|rules?|r|clauses?|cl|schedules?|sch)\s+\d[\w().-]*(?:\s+(?:of|to)\s+the\s+[A-Z][\w\s()]*?(?:Act|Code|Regulations?|Rules?)(?:\s+\d{4})?(?:\s*\(Cth\))?)?\s*(?:requires?|provides?|states?|says?|makes? it clear|means?)?\s*(?:that)?\s*,?\s*/i, "");

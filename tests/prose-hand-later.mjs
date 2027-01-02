@@ -1,0 +1,37 @@
+// A fourth set, hand-written after the third was put right and before the extractor was run on it.
+// First run: 30 of 34 citations read right.
+export const PROSE_HAND_LATER = [
+  { text: "Consent must be freely given. The OAIC takes a strict view of this: see Privacy Act 1988 (Cth) s 6(1) (definition of ‘consent’).", want: [["Privacy Act 1988 (Cth) s 6(1) (definition of ‘consent’)", "The OAIC takes a strict view of this"]] },
+  { text: "Whistleblowers are protected from detriment (Corporations Act 2001 (Cth) pt 9.4AAA; Public Interest Disclosure Act 2013 (Cth) s 13).", want: [["Corporations Act 2001 (Cth) pt 9.4AAA", "Whistleblowers are protected from detriment"], ["Public Interest Disclosure Act 2013 (Cth) s 13", "Whistleblowers are protected from detriment"]] },
+  { text: "The Migration Act 1958 (Cth) s 501CA(4) allows revocation. In Plaintiff M1/2021 v Minister for Home Affairs (2022) 275 CLR 582, 599 [25], the Court explained how.", want: [["Migration Act 1958 (Cth) s 501CA(4)", "allows revocation"], ["Plaintiff M1/2021 v Minister for Home Affairs (2022) 275 CLR 582, 599 [25]", "the Court explained how"]] },
+  { text: "A merger that would substantially lessen competition is prohibited by s 50 of the Competition and Consumer Act 2010 (Cth).", want: [["Competition and Consumer Act 2010 (Cth) s 50", "A merger that would substantially lessen competition is prohibited"]] },
+  { text: "It was once thought otherwise (Trade Practices Act 1974 (Cth) s 52).", want: [["Trade Practices Act 1974 (Cth) s 52", "It was once thought otherwise"]] },
+  { text: "Equal pay is addressed in pt 2-7 of the Fair Work Act 2009 (Cth), and discrimination in the Sex Discrimination Act 1984 (Cth) s 14.", want: [["Fair Work Act 2009 (Cth) pt 2-7", "Equal pay is addressed"], ["Sex Discrimination Act 1984 (Cth) s 14", "discrimination"]] },
+  { text: "The Court held that the power was not engaged: Love v Commonwealth (2020) 270 CLR 152.", want: [["Love v Commonwealth (2020) 270 CLR 152", "The Court held that the power was not engaged"]] },
+  { text: "Native title is recognised by the common law and protected by the Native Title Act 1993 (Cth) ss 10–11.", want: [["Native Title Act 1993 (Cth) ss 10–11", "Native title is recognised by the common law and protected"]] },
+  { text: "Per the Insurance Contracts Act 1984 (Cth) s 13(1), a contract of insurance is based on the utmost good faith.", want: [["Insurance Contracts Act 1984 (Cth) s 13(1)", "a contract of insurance is based on the utmost good faith"]] },
+  { text: "Hate speech is treated differently in the United Kingdom: Public Order Act 1986 (UK) s 18.", want: [["Public Order Act 1986 (UK) s 18", "Hate speech is treated differently in the United Kingdom"]] },
+  { text: "Emissions must be reported each year by a registered corporation (NGER Act s 19).", want: [["National Greenhouse and Energy Reporting Act 2007 (Cth) s 19", "Emissions must be reported each year by a registered corporation"]] },
+  { text: "Jane Citizen, Contract Law in Practice (Federation Press, 2014) 45 argues that reliance is not enough.", want: [["Jane Citizen, Contract Law in Practice (Federation Press, 2014) 45", "argues that reliance is not enough"]] },
+  { text: "个人信息的定义很宽（《Privacy Act 1988》(Cth) 第6(1)条）。", want: [["Privacy Act 1988 (Cth) s 6(1)", "个人信息的定义很宽"]] },
+  { text: "There is no general tort of privacy in Australia. But see Smethurst v Commissioner of Police (2020) 272 CLR 177.", want: [["But see Smethurst v Commissioner of Police (2020) 272 CLR 177", "There is no general tort of privacy in Australia"]] },
+];
+export const UNTIDY_HAND_LATER = [
+  ["Sec 6 Privacy Act 1988", "Privacy Act 1988 (Cth) s 6", ""],
+  ["Privacy Act 1988 Cth section 6 subsection 1", "Privacy Act 1988 (Cth) s 6(1)", ""],
+  ["Competition and Consumer Act 2010 (Cth), sch. 2, s. 29(1)(g)", "Competition and Consumer Act 2010 (Cth) sch 2 s 29(1)(g)", ""],
+  ["Australian Consumer Law (Cth) s 18(1)", "Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)", ""],
+  ["section 18 of Schedule 2 to the Competition and Consumer Act 2010 (Cth)", "Competition and Consumer Act 2010 (Cth) sch 2 s 18", ""],
+  ["Income Tax Assessment Act 1936 (Cth) Part IVA", "Income Tax Assessment Act 1936 (Cth) pt IVA", ""],
+  ["EPBC Act 1999 s 18", "Environment Protection and Biodiversity Conservation Act 1999 (Cth) s 18", ""],
+  ["Fair Work Act 2009 (Cth) s 394 (1)", "Fair Work Act 2009 (Cth) s 394(1)", ""],
+  ["Judiciary Act 1903 s 39B (1A) (c)", "Judiciary Act 1903 (Cth) s 39B(1A)(c)", ""],
+  ["Administrative Decisions (Judicial Review) Act 1977 s 5(1)(e)", "Administrative Decisions (Judicial Review) Act 1977 (Cth) s 5(1)(e)", ""],
+  ["the evidence act 1995 (commonwealth) s 55", "Evidence Act 1995 (Cth) s 55", ""],
+  ["Telecommunication (Interception and Access) Act 1979 (Cth) s 7", "Telecommunications (Interception and Access) Act 1979 (Cth) s 7", ""],
+  ["Patents Act 1990 (Cth) s 18(1)(a)-(b)", "Patents Act 1990 (Cth) ss 18(1)(a)–(b)", ""],
+  ["Constitution of Australia s 109", "Australian Constitution s 109", ""],
+  ["Commonwealth Constitution s 75(v)", "Commonwealth Constitution s 75(v)", ""],
+  ["Designs Act 2003 (Cth) at s 15", "Designs Act 2003 (Cth) s 15", ""],
+  ["Bankruptcy Act 1966 (Cth) s 116(2)(c) & (d)", "Bankruptcy Act 1966 (Cth) ss 116(2)(c), (d)", ""],
+];

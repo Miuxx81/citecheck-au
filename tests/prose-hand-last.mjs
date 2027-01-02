@@ -1,0 +1,36 @@
+// A fifth set, hand-written after the fourth was put right and before the extractor was run on it.
+// First run: 30 of 32 citations read right.
+export const PROSE_HAND_LAST = [
+  { text: "A tenant is entitled to quiet enjoyment. This is settled by statute in New South Wales: Residential Tenancies Act 2010 (NSW) s 50(1).", want: [["Residential Tenancies Act 2010 (NSW) s 50(1)", "This is settled by statute in New South Wales"]] },
+  { text: "Publishers can be liable for third-party comments; see Fairfax Media Publications Pty Ltd v Voller (2021) 273 CLR 346, 360–1 [30].", want: [["See Fairfax Media Publications Pty Ltd v Voller (2021) 273 CLR 346, 360–1 [30]", "Publishers can be liable for third-party comments"]] },
+  { text: "The Commissioner may conduct an assessment under s 33C of the Privacy Act 1988 (Cth).", want: [["Privacy Act 1988 (Cth) s 33C", "The Commissioner may conduct an assessment"]] },
+  { text: "Proceedings must be commenced within 6 years (Limitation Act 1969 (NSW) s 14; Limitation of Actions Act 1958 (Vic) s 5).", want: [["Limitation Act 1969 (NSW) s 14", "Proceedings must be commenced within 6 years"], ["Limitation of Actions Act 1958 (Vic) s 5", "Proceedings must be commenced within 6 years"]] },
+  { text: "Section 46 of the Competition and Consumer Act 2010 (Cth) prohibits misuse of market power.", want: [["Competition and Consumer Act 2010 (Cth) s 46", "prohibits misuse of market power"]] },
+  { text: "Genetic material was held not to be patentable in D’Arcy v Myriad Genetics Inc (2015) 258 CLR 334.", want: [["D’Arcy v Myriad Genetics Inc (2015) 258 CLR 334", "Genetic material was held not to be patentable"]] },
+  { text: "The Act binds the Crown. Spam Act 2003 (Cth) s 12. Its penalties are civil.", want: [["Spam Act 2003 (Cth) s 12", "The Act binds the Crown"]] },
+  { text: "As required by s 91X of the Migration Act 1958 (Cth), the appellant's name is not published.", want: [["Migration Act 1958 (Cth) s 91X", "the appellant's name is not published"]] },
+  { text: "A design must be new and distinctive when compared with the prior art base, Designs Act 2003 (Cth) s 15(1).", want: [["Designs Act 2003 (Cth) s 15(1)", "A design must be new and distinctive when compared with the prior art base"]] },
+  { text: "The duty of utmost good faith appears in both the Insurance Contracts Act 1984 (Cth) s 13 and the Marine Insurance Act 1909 (Cth) s 23.", want: [["Insurance Contracts Act 1984 (Cth) s 13", "The duty of utmost good faith appears in both"], ["Marine Insurance Act 1909 (Cth) s 23", "The duty of utmost good faith appears in both"]] },
+  { text: "Courts read down broad words: Coco v The Queen (1994) 179 CLR 427, 437 (Mason CJ, Brennan, Gaudron and McHugh JJ).", want: [["Coco v The Queen (1994) 179 CLR 427, 437 (Mason CJ, Brennan, Gaudron and McHugh JJ)", "Courts read down broad words"]] },
+  { text: "Foreign persons need approval before acquiring agricultural land (Foreign Acquisitions and Takeovers Act 1975 (Cth) ss 43, 81).", want: [["Foreign Acquisitions and Takeovers Act 1975 (Cth) ss 43, 81", "Foreign persons need approval before acquiring agricultural land"]] },
+  { text: "Telling the truth is a defence, though not in every case. Defamation Act 2005 (Qld) s 25.", want: [["Defamation Act 2005 (Qld) s 25", "Telling the truth is a defence, though not in every case"]] },
+  { text: "What counts as a charity is defined by the Charities Act 2013 (Cth) s 5, which replaced the common law test.", want: [["Charities Act 2013 (Cth) s 5", "What counts as a charity is defined which replaced the common law test"]] },
+];
+export const UNTIDY_HAND_LAST = [
+  ["Online Safety Act 2021 (Cth) s 7", "Online Safety Act 2021 (Cth) s 7", ""],
+  ["online safety act s 7(1)", "Online Safety Act 2021 (Cth) s 7(1)", ""],
+  ["Crimes Act 1914 (Cth), section 3E", "Crimes Act 1914 (Cth) s 3E", ""],
+  ["SDA s 28A", "Sex Discrimination Act 1984 (Cth) s 28A", ""],
+  ["Sex Discrimination Act (Cth) 1984 s 28A", "Sex Discrimination Act 1984 (Cth) s 28A", ""],
+  ["Sex Discrimnation Act 1984 (Cth) s 28A", "Sex Discrimination Act 1984 (Cth) s 28A", ""],
+  ["Privacy Act 1988 (Cth) ss26WA-26WT", "Privacy Act 1988 (Cth) ss 26WA–26WT", ""],
+  ["Privacy Act 1988 (Cth) Sch 1", "Privacy Act 1988 (Cth) sch 1", ""],
+  ["Privacy Act 1988 (Cth) Sch 1 cl 6.1", "Privacy Act 1988 (Cth) sch 1 cl 6.1", ""],
+  ["Trade Marks Act 1995(Cth),s.120(1)", "Trade Marks Act 1995 (Cth) s 120(1)", ""],
+  ["a mark is infringed by use as a trade mark Trade Marks Act 1995 (Cth) s 120(1)", "Trade Marks Act 1995 (Cth) s 120(1)", "a mark is infringed by use as a trade mark"],
+  ["Mabo v Queensland No 2 (1992) 175 CLR 1", "Mabo v Queensland No 2 (1992) 175 CLR 1", ""],
+  ["section 6, Privacy Act 1988 (Cth)", "Privacy Act 1988 (Cth) s 6", ""],
+  ["Aust. Consumer Law s 21", "Competition and Consumer Act 2010 (Cth) sch 2 s 21", ""],
+  ["Corporations Act 2001 (Cth) s 588G (1) - (2)", "Corporations Act 2001 (Cth) ss 588G(1)–(2)", ""],
+  ["Native Title Act 1993 (Cth) Part 2 Division 3 Subdivision P", "Native Title Act 1993 (Cth) pt 2 div 3 sub-div P", ""],
+];

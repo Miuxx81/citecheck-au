@@ -55,6 +55,26 @@ exist. They were written in three sets, and the rules were changed after each.
 The same command also breaks real sentences on purpose: it drops a "not", a condition or an
 exception, or swaps words. None of about 47,000 broken sentences is called "directly supported".
 
+### Citations found in text
+
+Right means the law and the pinpoint are both right, on the first run of each set. The rules were
+corrected after each, so all of them pass today. The sets are in `tests/`.
+
+| Set, in the order written | Right on first run |
+| --- | --- |
+| Essay paragraphs, four sets | 25 of 32, 30 of 34, 30 of 32, 41 of 42 |
+| 489 citations written by five AI models, in brackets | 478 of 489 |
+| The same, in the AI answers they came from | 486 of 489 |
+| Lists, tables and AI answers, three sets | 34 of 36, 34 of 36, 20 of 26 |
+
+- The set with 20 of 26 had layouts the site had not met.
+- In the AI answers, 370 passages of plain text were first listed as sources. None is now.
+- `node tests/bulk.mjs SEED COUNT` makes paragraphs from the real names of Acts, tidy and untidy.
+  In about 120,000 such citations none was read as another law. They follow patterns the rules
+  were written for, so this does not measure new text.
+- An essay of 6,000 words with 252 citations is read in about 0.1 seconds in Chrome. Checking them
+  then takes as long as the Register takes to answer.
+
 ## Privacy
 
 Checks are cleared when the tab closes. Ticking "Keep checks on this computer" stores the
@@ -92,8 +112,9 @@ node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 | `index.html`, `styles.css`, `js/app.js` | The page. Each result is set out like a page of a brief: proposition, footnote, exhibit, notes in the margin, signature |
 | `js/classify.js`, `js/citation.js` | What kind of source a citation is, and its parts |
 | `js/aglc.js`, `js/forms.js`, `data/aglc.js` | AGLC4 form: the rules, and the tables of report series, courts, journals, newspapers and treaty series |
-| `js/footnotes.js`, `js/docx.js`, `js/list.js` | A list of footnotes: "ibid" and "(n 5)" followed to their source, footnotes read from a Word file, and the count by kind and status |
-| `js/search.js`, `js/suggest.js` | Fuzzy search for an Act by a misspelt, shortened or partial name. It only suggests |
+| `js/extract.js` | Citations in running text, and the proposition each one stands for |
+| `js/footnotes.js`, `js/docx.js`, `js/list.js` | Essays, footnotes, tables and AI answers: "ibid" and "(n 5)" followed to their source, text read from a Word file, and the bar that counts and filters results |
+| `js/search.js`, `js/suggest.js` | Fuzzy search for an Act by a misspelt, shortened or partial name. A name is matched only when it can be one Act and no other. The rest are suggestions |
 | `js/frl.js`, `js/epub.js`, `js/statute.js` | The Register's API, its EPUB files, and sections with positions |
 | `js/follow.js`, `js/support.js`, `js/checker.js` | Whether a claim follows the text, the verdict, and one check from start to finish |
 | `js/desk.js` | Findings, model readings and people's decisions, kept apart |
@@ -149,7 +170,9 @@ it reads go to the AI provider they chose, and their key is stored in this brows
   marked, such as {publisher}, and never filled in.
 - Plain text has no italics, so missing italics are found only in text pasted with them or in a
   Word file.
-- Suggested names are of Acts, not of regulations.
+- Names are matched and suggested for Acts, not for regulations.
+- In a layout it has not met, a citation can be missed or given the wrong proposition. The first
+  runs are in the table below "Citations found in text". Compare the list with your text.
 - It does not follow definitions or cross-references by itself.
 - It reads the Register's web text. The authorised version is the PDF.
 - On GitHub Pages the header for `runtime/sandbox-worker.js` in `_headers` is not sent. This

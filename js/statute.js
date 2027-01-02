@@ -145,7 +145,7 @@ const withHeading = (p) => [{ kind: "heading", label: p.number, path: [], text: 
  */
 export function locate(act, pin, definition) {
   const schedule = pin.within?.sch || (pin.unit === "sch" ? pin.number : null);
-  const pool = act.provisions.filter((p) => !p.covering && (schedule ? p.schedule && same(p.schedule, schedule) : !p.schedule));
+  const pool = act.provisions.filter((p) => Boolean(p.covering) === Boolean(pin.covering) && (schedule ? p.schedule && same(p.schedule, schedule) : !p.schedule));
   const none = { status: "no_provision", lines: [], nearby: [], inSchedules: [], hasSchedule: !schedule || pool.length > 0 };
   if (pin.container) {
     const unit = { sch: "Schedule", ch: "Chapter", pt: "Part", div: "Division", "sub-div": "Subdivision" }[pin.unit];
@@ -195,7 +195,7 @@ export function nameProvisions(act, title) {
 }
 
 /** The Australian Consumer Law is a schedule, but it calls its provisions sections. */
-export const wordFor = (p) => p.term || (p.schedule && !/consumer law/i.test(p.at.Schedule.title) ? "Clause" : "Section");
+export const wordFor = (p) => (p.covering && "Covering clause") || p.term || (p.schedule && !/consumer law/i.test(p.at.Schedule.title) ? "Clause" : "Section");
 
 /** Where a provision sits, from the widest container to the section. */
 export const trail = (p) => [...UNITS.filter((name) => p.at[name]).map((name) => [name, p.at[name].number, p.at[name].title]), [wordFor(p), p.number, p.heading]]

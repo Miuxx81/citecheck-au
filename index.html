@@ -39,7 +39,7 @@
         <form id="check-form" class="sheet" novalidate>
           <div class="line-up" role="radiogroup" aria-label="What to check">
             <label><input type="radio" name="mode" value="one" checked> One citation</label>
-            <label><input type="radio" name="mode" value="list"> Several footnotes</label>
+            <label><input type="radio" name="mode" value="list"> Essay, footnotes or AI answer</label>
           </div>
           <div id="one-fields">
             <label for="claim">Proposition</label>
@@ -49,9 +49,9 @@
             <ul id="suggestions" role="listbox" aria-label="Commonwealth Acts with a similar name" hidden></ul>
           </div>
           <div id="list-fields" hidden>
-            <label for="list">Footnotes, one per line</label>
-            <textarea id="list" name="footnotes" class="law" rows="9" maxlength="90000" autocomplete="off" spellcheck="false" placeholder="1 Mabo v Queensland (No 2) (1992) 175 CLR 1, 42.&#10;2 Ibid 45.&#10;3 Privacy Act 1988 (Cth) s 6(1)." aria-describedby="list-hint"></textarea>
-            <p id="list-hint" class="hint">“Ibid” and “(n 5)” are followed to their source. To check support, write: proposition | citation</p>
+            <label for="list">Text or footnotes</label>
+            <textarea id="list" name="footnotes" class="law" rows="9" maxlength="90000" autocomplete="off" spellcheck="false" placeholder="Paste an essay, a list of footnotes, a table or an AI answer." aria-describedby="list-hint"></textarea>
+            <p id="list-hint" class="hint">Each citation is found in the text and checked with the sentence it supports. “Ibid” and “(n 5)” are followed to their source.</p>
           </div>
           <div class="line-up foot">
             <div>
@@ -61,7 +61,7 @@
             <button id="check-button" class="primary" type="submit">Check</button>
           </div>
           <p id="check-status" role="status"></p>
-          <p id="word" class="line-up" hidden><label class="file">Open a Word file <input id="word-file" type="file" accept=".docx"></label> <span class="hint">Reads its footnotes in this browser. The file is not sent anywhere.</span></p>
+          <p id="word" class="line-up" hidden><label class="file">Open a Word file <input id="word-file" type="file" accept=".docx"></label> <span class="hint">Reads its text and footnotes in this browser. The file is not sent anywhere.</span></p>
           <p class="line-up hint">Try an example: <span id="samples" class="line-up"></span></p>
         </form>
         <!-- A real result, kept in the page so that it shows at once. tests/wording.test.mjs checks it against the checker. -->

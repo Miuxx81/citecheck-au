@@ -7,7 +7,7 @@ import { WRITERS, dates, pages, sameWords } from "./forms.js";
 import { nearestName } from "./search.js";
 
 const meant = (typed, names) => { const near = nearestName(typed, names); return near ? ` Did you mean “${near}”?` : ""; };
-const key = (text) => text.toLowerCase().replace(/[‘’',.]/g, "").replace(/\s+/g, " ").trim();
+const key = (text) => text.toLowerCase().replace(/&/g, "and").replace(/[‘’',.]/g, "").replace(/\s+/g, " ").trim();
 const sameName = (a, b) => key(a) === key(b);
 const plain = (text) => text.replace(/\*/g, "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim();
 
@@ -63,7 +63,10 @@ export function shortOf({ short, category }, add) {
 }
 
 function pinpoints(cite, add) {
-  for (const [index, { unitWord, dot, gap, unit, number, subsRaw, dash, to, joiner }] of cite.written.entries()) {
+  const merged = cite.written.find((one) => one.merged);
+  if (merged) add("3.1.4", `Put subsections and paragraphs straight after the number: “${merged.unit} ${merged.number}${inBrackets(merged.subs)}”.`);
+  for (const [index, { merged: part, unitWord, dot, gap, unit, number, subsRaw, dash, to, joiner }] of cite.written.entries()) {
+    if (part) continue;
     if (unitWord && unitWord !== unit) add("3.1.4", `Write “${unit}”, not “${unitWord}”.`);
     if (dot) add("3.1.4", `No full stop after “${unit}”.`);
     if (unitWord && !gap && number) add("3.1.4", `Put a space between “${unit}” and the number.`);
@@ -72,7 +75,7 @@ function pinpoints(cite, add) {
     if (joiner) add("3.1.5", `Separate pinpoints with a comma, not “${joiner}”.`);
     if (dash && to && dash !== "–") add("3.1.5", "Use an en dash (–) for a span.");
     const next = cite.written[index + 1];
-    const several = Boolean(to || (next && !next.unit));
+    const several = Boolean(to || (next && !next.unit && !next.merged));
     if (several && unit && singular(unit) === unit) add("3.1.5", `Use the plural “${plural(unit)}” for more than one.`);
     if (!several && unit && singular(unit) !== unit) add("3.1.4", `Use the singular “${singular(unit)}” for one.`);
   }
@@ -113,9 +116,17 @@ const withHistory = ({ history, text }, add) => {
 };
 
 function constitution(cite, add) {
+  if (cite.covering) {
+    if (!/ Act\b/.test(cite.title)) add("3.6", "A covering clause is in the Act of 1900 that enacts the Constitution, not in the Constitution. Cite that Act.");
+    else if (!/63 & 64 Vict, c 12/.test(cite.text)) add("3.6", "Give the Act’s regnal year and chapter after “(Imp)”: 63 & 64 Vict, c 12.");
+    const pins = pinpoints(cite, add);
+    titleItalics(cite, "Commonwealth of Australia Constitution Act 1900", add, "3.6");
+    return `*Commonwealth of Australia Constitution Act 1900* (Imp) 63 & 64 Vict, c 12,${pins}${withHistory(cite, add)}`;
+  }
   const long = /Commonwealth of Australia/.test(cite.title);
   const title = long ? "Australian Constitution" : cite.title.replace(/^The\s+/, "");
   if (/^The\s/.test(cite.title)) add("3.6", "Leave out “The” before the title.");
+  if (!long && /\((?:Cth|Commonwealth)\)/i.test(cite.text)) add("3.6", "Leave out “(Cth)”. The Constitution takes no jurisdiction.");
   if (long) add("3.6", "Cite as “Australian Constitution”, or “Constitution” when it is clear which one.");
   const pins = pinpoints(cite, add);
   titleItalics(cite, cite.title, add, "3.6");
@@ -126,7 +137,7 @@ function legislation(cite, add, known) {
   const raw = `${cite.title} ${cite.year || "{year}"}`;
   const typed = raw.replace(/\bNo\.\s*(?=\d)/g, "No ");
   if (typed !== raw) add("1.6.1", "Write “No”, with no full stop.");
-  const title = known?.name && sameName(known.name, typed) ? known.name : typed.replace(/^The\s+(?=.*\b(?:Act|Regulations?|Rules)\b)/, () => { add("3.1.1", "Leave out “The” before the title."); return ""; });
+  const title = known?.name && sameName(known.name, typed) ? known.name.replace(/\bNo\.\s*(?=\d)/g, "No ") : typed.replace(/^The\s+(?=.*\b(?:Act|Regulations?|Rules)\b)/, () => { add("3.1.1", "Leave out “The” before the title."); return ""; });
   if (cite.code) add("3.1.4", `The ${cite.code} is a schedule to an Act. Cite it through that Act.`);
   if (cite.pinpointFirst) add("3.1.4", "Put the pinpoint after the jurisdiction, not before the title.");
   if (cite.yearMissing) add("3.1.2", "Add the year the Act was passed.");

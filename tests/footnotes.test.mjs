@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { readWordFootnotes } from "../js/docx.js";
+import { readWord } from "../js/docx.js";
 import { readFootnotes, resolve } from "../js/footnotes.js";
 
 const run = (text) => { const { sources, remarks } = resolve(readFootnotes(text)); return { remarks, all: sources.map(({ number, form, link, cite }) => ({ n: number, category: cite.category, out: form.corrected, rules: form.issues.filter((issue) => issue.level === "fix").map((issue) => issue.rule), to: link?.to ?? null, broken: link?.broken || null, expanded: link?.expanded || null })) }; };
@@ -88,12 +88,12 @@ test("a misspelt name in a repeat reference still leads to its source, and is co
 
 test("the footnotes of a Word file are read with their numbers and italics", async () => {
   const bytes = readFileSync(new URL("fixtures/footnotes.docx", import.meta.url));
-  const text = await readWordFootnotes(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
-  assert.deepEqual(text.split("\n"), ["1 See *Mabo v Queensland (No 2)* (1992) 175 CLR 1, 42.", "2 Ibid 45.", "3 Jane Citizen, ‘Costs & Delay’ (2015) 38(2) *Sydney Law Review* 467, 471.", "4 *Privacy Act* 1988 (Cth) s 6(1).", "5 Citizen, above n 3, 470."]);
+  const text = await readWord(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+  assert.deepEqual(text.split("\n"), ["Text.[1]Text.[2]Text.[3]Text.[4]Text.[5]", "", "[1] See *Mabo v Queensland (No 2)* (1992) 175 CLR 1, 42.", "[2] Ibid 45.", "[3] Jane Citizen, ‘Costs & Delay’ (2015) 38(2) *Sydney Law Review* 467, 471.", "[4] *Privacy Act* 1988 (Cth) s 6(1).", "[5] Citizen, above n 3, 470."]);
   const { all } = run(text);
   // Italics are known here, so a year left out of them is a mistake.
   assert.deepEqual(all.map((one) => one.rules), [[], [], [], ["3.1.2"], ["1.4.1", "1.4.1"]]);
-  await assert.rejects(readWordFootnotes(new TextEncoder().encode("not a Word file at all, only text").buffer), /not a Word/);
+  await assert.rejects(readWord(new TextEncoder().encode("not a Word file at all, only text").buffer), /not a Word/);
 });
 
 test("italics that are missing count only when the text shows some", () => {

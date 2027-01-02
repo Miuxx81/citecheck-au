@@ -7,7 +7,7 @@ import { button, copies, el, ending, link, withItalics, written } from "./dom.js
 import { readEpub } from "./epub.js";
 import { readFootnotes, resolve } from "./footnotes.js";
 import { Register } from "./frl.js";
-import { entry, formLabel, summary } from "./list.js";
+import { entry, formLabel, shows, summary } from "./list.js";
 import { parseAct } from "./statute.js";
 import { suggestActs } from "./suggest.js";
 import { VERDICTS, indexOf } from "./support.js";
@@ -129,8 +129,8 @@ export class App {
     target.value = "";
     if (!file) return;
     try {
-      const { readWordFootnotes } = await import("./docx.js");
-      $("#list").value = await readWordFootnotes(await file.arrayBuffer());
+      const { readWord } = await import("./docx.js");
+      $("#list").value = await readWord(await file.arrayBuffer());
       $("#check-status").textContent = "";
     } catch (error) {
       $("#check-status").textContent = error.message;
@@ -139,12 +139,16 @@ export class App {
     App.submit();
   }
 
-  /** What the form asks for. A footnote with several sources is several checks. */
-  static jobs() {
-    if (!App.isList()) return splitCitations($("#citation").value).map((citation) => ({ claim: $("#claim").value, citation }));
-    const { sources, remarks } = resolve(readFootnotes($("#list").value));
+  /** What the form asks for. A paragraph or a footnote with several citations is several checks. */
+  static async jobs() {
+    const names = await App.register.names();
+    const one = $("#citation").value.trim();
+    const { sources, remarks, text } = resolve(App.isList() ? readFootnotes($("#list").value) : one ? [{ number: null, raw: one, claim: "", body: true }] : [], names);
+    App.text = text || !App.isList();
+    // One citation that cannot be read is still a check, with its own answer.
+    if (!App.isList() && sources.length < 2) return one ? [{ claim: $("#claim").value, citation: one }] : [];
     App.remarks = sources.length > MOST ? [`Only the first ${MOST} of ${sources.length} sources were checked. Check the rest separately.`, ...remarks] : remarks;
-    return sources.slice(0, MOST).map((source) => ({ claim: source.claim, citation: source.raw, source }));
+    return sources.slice(0, MOST).map((source) => ({ claim: source.claim || (App.isList() ? "" : $("#claim").value), citation: source.raw, source }));
   }
 
   /** Fetch and index a law while the visitor is still typing or pointing at it. A failure shows when they check. */
@@ -157,10 +161,10 @@ export class App {
 
   static async submit() {
     if (App.busy) return;
-    const jobs = App.jobs();
+    const jobs = await App.jobs();
     const say = (text) => { $("#check-status").textContent = text; };
     if (!jobs.length) {
-      say(App.isList() ? "Enter a footnote." : "Enter a citation.");
+      say(App.isList() ? ($("#list").value.trim() ? "No citation was found in this text." : "Paste text or footnotes.") : "Enter a citation.");
       $(App.isList() ? "#list" : "#citation").focus();
       return;
     }
@@ -184,7 +188,8 @@ export class App {
         }
       }));
       App.shown = [];
-      App.list = App.isList();
+      App.list = App.isList() || jobs.length > 1;
+      App.filter = {};
       App.show(App.desk.add(...reports).map((item) => item.id), true);
       say("");
     } catch (error) {
@@ -231,7 +236,17 @@ export class App {
     const open = new Set([...box.querySelectorAll("details[open]")].map((node) => node.dataset.id));
     const reports = items.map((item) => item.report);
     const nodes = items.map((item) => (App.list && !App.toSign(item) ? entry(item.report, [App.choices(item.report), App.more(item, open.has(item.id))]) : App.finding(item)));
-    box.replaceChildren(...(App.list && items.length ? [summary(reports, App.remarks, { goTo: (report) => { const node = nodes[reports.indexOf(report)]; node.scrollIntoView({ block: "center" }); node.focus({ preventScroll: true }); }, exportCsv: () => App.exportCsv(items) })] : []), ...nodes);
+    // Choosing a filter hides entries and draws the bar again. The entries stay as they are.
+    const narrow = (filter = App.filter) => {
+      const key = document.activeElement?.dataset.filter;
+      App.filter = filter;
+      nodes.forEach((node, i) => { node.hidden = !shows(reports[i], filter); });
+      const bar = summary(reports, App.remarks, { filter, text: App.text, onFilter: narrow, exportCsv: () => App.exportCsv(items.filter((item) => shows(item.report, filter))) });
+      if (box.firstElementChild?.matches(".summary")) box.firstElementChild.replaceWith(bar); else box.prepend(bar);
+      if (key) $(`.chip[data-filter="${key}"]`)?.focus({ preventScroll: true });
+    };
+    box.replaceChildren(...nodes);
+    if (App.list && items.length) narrow();
     if (!move || !items.length) return;
     App.go("check");
     box.focus({ preventScroll: true });
@@ -252,6 +267,13 @@ export class App {
     return suggestions.length > 0 && el("div", { class: "choices" }, "Did you mean:", suggestions.map((citation) => button(citation, () => App.swap(input, citation), { class: "plain law" })));
   }
 
+  /** An Act with the same name and another year, with what the same check finds there. */
+  static another({ citation, code, label, why }, { input }) {
+    return el("figure", { class: "closer another", "data-verdict": code },
+      el("figcaption", {}, el("span", { class: "exhibit" }, "If you meant"), el("strong", {}, citation)),
+      el("p", {}, el("span", { class: "capsule" }, label), ` ${why}`), button("Check this one instead", () => App.swap(input, citation)));
+  }
+
   /** Put another citation in the place of the one typed, and check again. */
   static swap(input, citation) {
     if (App.isList() && $("#list").value.includes(input.citation)) $("#list").value = $("#list").value.replace(input.citation, () => `${citation}${/[.]$/.test(input.citation) ? "." : ""}`);
@@ -268,7 +290,7 @@ export class App {
   /** One result, set out like a page of a brief: proposition, footnote, exhibit, notes in the margin, signature. */
   static finding(item) {
     const { input, verdict, location: place, source, text, elsewhere, links, notices, omitted, marks, form, checkedAt, category, content, repeats } = item.report;
-    const number = (App.list && item.report.footnote) || item.id.slice(1);
+    const number = (App.list && item.report.place) || item.id.slice(1);
     // What differs goes in the margin. The line above it says what the finding means.
     const elsewhereTopic = verdict.basis === "different topic";
     const [first, ...others] = (verdict.code === "inferred" && input.claim) || elsewhereTopic ? [verdict.meaning, ...verdict.reasons] : verdict.reasons;
@@ -296,6 +318,7 @@ export class App {
         input.claim && el("p", { class: "law proposition" }, marked(input.claim, inClaim), el("sup", {}, number)),
         el("div", { class: "footnote" }, formLabel(item.report), el("p", { class: "law" }, input.claim && el("sup", {}, number), " ", cite(), " ", form.runs?.length > 0 && copies(() => [cite()]))),
         App.choices(item.report),
+        (item.report.related || []).map((other) => App.another(other, item.report)),
         // When the citation is wrong, the provision that may be meant comes before the one cited.
         verdict.code === "no_basis" && closer,
         text.length > 0 && App.exhibit(item.report, inLaw),

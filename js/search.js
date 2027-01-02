@@ -152,6 +152,65 @@ export class NameSearch {
   }
 }
 
+const yearOf = (name) => name.match(/\b(?:18|19|20)\d\d$/)?.[0] || "";
+const nameKey = (text) => plainWords(text).join(" ").replace(/^the /, "");
+
+/**
+ * The names of Acts, to recognise one in running text. Each answer is the one Act it can be, or
+ * null: a name that fits several Acts, or an Act of another year, is never picked.
+ */
+export class ActNames {
+  constructor(names, search = new NameSearch(names)) {
+    this.search = search;
+    // Acts in force come first in the list, and keep a name that an older Act had with other punctuation.
+    this.byKey = new Map([...names].reverse().flatMap((name) => [[nameKey(name), name], [`=${name.toLowerCase()}`, name]]));
+    this.byName = new Map();
+    this.byYear = new Map();
+    for (const name of names) {
+      const year = yearOf(name);
+      const add = (map, key, value) => map.set(key, [...(map.get(key) || []), value]);
+      add(this.byName, nameKey(name.slice(0, year ? -4 : undefined)), name);
+      add(this.byYear, year, { name, words: plainWords(name) });
+    }
+  }
+
+  /** The same name and year, whatever the capitals and punctuation. */
+  exact(name) { return this.byKey.get(`=${name.toLowerCase().replace(/^the /, "")}`) || this.byKey.get(nameKey(name)) || null; }
+
+  /** Acts with this name, of any year. */
+  named(name) { return this.byName.get(nameKey(name)) || []; }
+
+  /** One or two letters wrong, in an Act of the same year. */
+  nearly(name) {
+    const words = plainWords(name);
+    const found = (this.byYear.get(yearOf(name)) || []).filter((entry) => entry.words.length === words.length).flatMap((entry) => {
+      const edits = words.reduce((sum, word, i) => {
+        if (word === entry.words[i]) return sum;
+        const most = word.length < 4 || /^\d/.test(word) ? 0 : word.length < 8 ? 1 : 2;
+        const wrong = most ? distance(word, entry.words[i], most) : 1;
+        // Further off than that, it is another word and not a slip.
+        return sum + (wrong > most ? 9 : wrong);
+      }, 0);
+      return edits > 0 && edits < 3 ? [[entry.name, edits, entry.words.join(" ")]] : [];
+    }).sort((a, b) => a[1] - b[1]).filter(([, , key], i, all) => all.findIndex((other) => other[2] === key) === i);
+    return found.length && found[0][1] < (found[1]?.[1] ?? 9) ? found[0][0] : null;
+  }
+
+  /** "CCA", "PPSA", "ITAA 1997", "FOI Act". */
+  short(text) {
+    const words = plainWords(text);
+    const year = words.find((word) => /^(?:(?:18|19|20)\d\d|\d\d)$/.test(word)) || "";
+    const letters = words.filter((word) => word !== year && word !== "act" && word !== "cth").join("");
+    const fits = (name) => !year || yearOf(name).endsWith(year);
+    const alias = ALIASES[letters];
+    if (alias && letters.length < 5) return fits(alias) ? alias : null;
+    if (letters.length < 2) return null;
+    const all = this.search.entries.filter((entry) => entry.initials.has(letters) && fits(entry.name) && !entry.side);
+    const common = all.filter((entry) => entry.common);
+    return (all.length === 1 ? all : common.length === 1 ? common : [])[0]?.name || null;
+  }
+}
+
 /** The one short name or code that a misspelt one is close to, or null when none or several are. */
 export function nearestName(typed, names, most = Math.min(3, Math.floor(typed.length / 5) || 1)) {
   const key = (text) => plainWords(text).join(" ");

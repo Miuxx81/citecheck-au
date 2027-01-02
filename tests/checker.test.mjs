@@ -33,7 +33,7 @@ test("a pinpoint that does not exist, with what does", async () => {
 
 test("sources it cannot read are never called wrong", async () => {
   const { check } = setUp();
-  for (const citation of ["Mabo v Queensland (No 2) (1992) 175 CLR 1", "Crimes Act 1900 (NSW) s 18", "Example Bill 2026 (Cth) cl 4", "hello world", "Privacy Act (Cth) s 6"]) {
+  for (const citation of ["Mabo v Queensland (No 2) (1992) 175 CLR 1", "Crimes Act 1900 (NSW) s 18", "Example Bill 2026 (Cth) cl 4", "hello world", "Evidence Protection Act (Cth) s 6"]) {
     assert.equal((await check(citation, "Anything at all is true here.")).verdict.code, "unverifiable", citation);
   }
 });
@@ -134,13 +134,42 @@ test("each kind of source says what was checked: content, form only, or nothing"
   assert.match((await check("Notes from the seminar")).verdict.reasons[1], /^Closest form, book: Author, Title/);
 });
 
-test("a misspelt Act is not checked in place of the right one: the right one is offered", async () => {
+test("an untidy name that can be only one Act is read as that Act, and the report says so", async () => {
   const { desk } = newDesk();
-  const report = await desk.checker.check({ citation: "Privcy Act 1988 (Cth) s 6(1)", claim: "" });
-  assert.equal(report.verdict.code, "no_basis");
-  assert.equal(report.source, null);
-  assert.equal(report.suggestions[0], "Privacy Act 1988 (Cth) s 6(1)");
-  assert.equal((await desk.checker.check({ citation: "CCA s 45", claim: "" })).suggestions[0], "Competition and Consumer Act 2010 (Cth) s 45");
+  const check = (citation, claim = "") => desk.checker.check({ citation, claim });
+  for (const typed of ["privacy act 1988 cth s6(1)", "Privcy Act 1988 (Cth) s 6(1)", "Privacy Act s 6(1)", "Privacy Act 1988（Cth）s 6（1）", "PRIVACY ACT 1988 (CTH) S 6(1)"]) {
+    const report = await check(typed);
+    assert.equal(report.source?.name, "Privacy Act 1988", typed);
+    assert.equal(report.form.core.replace(/\*/g, ""), "Privacy Act 1988 (Cth) s 6(1)", typed);
+    assert.ok(report.form.issues.some((issue) => issue.level === "fix"), typed);
+  }
+  const { readAs, form } = await check("Privcy Act 1988 (Cth) s 6(1)");
+  assert.equal(readAs, "Privacy Act 1988");
+  assert.match(form.issues.map((issue) => issue.message).join(" "), /Read as “Privacy Act 1988”/);
+});
+
+test("words in front of a citation are its proposition, and never part of the Act's name", async () => {
+  const { desk } = newDesk();
+  const wanted = "An entity must notify the Commissioner within 72 hours";
+  for (const typed of [`${wanted} Privacy Act 1988 (Cth) s 26WK(2)`, `${wanted}. Privacy Act 1988 (Cth) s 26WK(2).`, `${wanted}: s 26WK(2) of the Privacy Act 1988 (Cth)`]) {
+    const report = await desk.checker.check({ citation: typed, claim: "" });
+    assert.equal(report.input.claim, wanted, typed);
+    assert.equal(report.source.name, "Privacy Act 1988", typed);
+    assert.equal(report.verdict.basis, "figure missing", typed);
+  }
+});
+
+test("a wrong year is told apart from an Act that does not exist, and the related Act is checked too", async () => {
+  const { desk } = newDesk();
+  const slip = await desk.checker.check({ citation: "Privacy Act 1998 (Cth) s 26WK(2)", claim: "The entity must give a copy of the statement to the Commissioner." });
+  assert.equal(slip.verdict.code, "no_basis");
+  assert.equal(slip.verdict.basis, "another year");
+  assert.equal(slip.source, null);
+  assert.deepEqual(slip.related.map(({ citation, exists }) => [citation, exists]), [["Privacy Act 1988 (Cth) s 26WK(2)", true]]);
+  assert.notEqual(slip.related[0].code, "no_basis");
+  const invented = await desk.checker.check({ citation: "Privacy Protection Act 1997 (Cth) s 12", claim: "" });
+  assert.equal(invented.verdict.basis, "title not found");
+  assert.deepEqual(invented.related, []);
 });
 
 test("a wrong section is answered in the first line: what it is about, and where the words may be", async () => {

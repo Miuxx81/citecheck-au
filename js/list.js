@@ -1,6 +1,7 @@
 // The results of a list of footnotes: a count by kind and status, then one entry for each source.
 import { CATEGORIES } from "./classify.js";
 import { button, copies, el, ending, link, written } from "./dom.js";
+import { VERDICTS } from "./support.js";
 
 const STATUS = [["checked", "Content checked"], ["format", "Format only"], ["cannot", "Cannot verify"]];
 const fixesOf = ({ form }) => form.issues.filter((issue) => issue.level === "fix");
@@ -14,11 +15,13 @@ export const formLabel = ({ form, input }) => {
   return el("p", { class: "exhibit" }, text);
 };
 
-/** Every corrected footnote, with its number. A source that could not be read stays as it was entered. */
-function footnotes(reports) {
+const placeOf = ({ place, footnote }) => (footnote ? `footnote ${footnote}` : `paragraph ${String(place || "").replace("¶", "")}`);
+
+/** Every corrected citation, with its place. A source that could not be read stays as it was entered. */
+function corrected(reports) {
   const notes = new Map();
-  for (const report of reports) notes.set(report.footnote, [...(notes.get(report.footnote) || []), report]);
-  return [...notes].map(([number, sources]) => [`${number} `, sources.map((report, i) => {
+  for (const report of reports) notes.set(report.place, [...(notes.get(report.place) || []), report]);
+  return [...notes].map(([place, sources]) => [`${place} `, sources.map((report, i) => {
     const runs = has(report) ? report.form.runs : [{ text: report.input.citation }];
     // A new signal starts a new sentence (r 1.1.3).
     const next = sources[i + 1]?.form.runs?.[0]?.text || "";
@@ -26,34 +29,63 @@ function footnotes(reports) {
   })]);
 }
 
-/** :param goTo: Shows the entry of one report. */
-export function summary(reports, remarks, { goTo, exportCsv }) {
+// What the list can be narrowed to. Worst first.
+const FINDINGS = [...["no_basis", "unverifiable", "inferred", "direct"].map((code) => [code, VERDICTS[code].label, (report) => report.verdict.code === code]), ["exists", "No proposition", (report) => report.verdict.code === "exists"]];
+const NEEDS = [
+  ["form", "Form to correct", (report) => fixesOf(report).length > 0],
+  ["year", "Wrong year", (report) => report.verdict.basis === "another year"],
+  ["read", "Name matched", (report) => Boolean(report.readAs)],
+  ["broken", "Broken reference", (report) => Boolean(report.repeats?.broken)],
+  ["unread", "Not classified", (report) => report.category.id === "unclassified"],
+  ["gap", "Details to add", (report) => /\{/.test(report.form.corrected || "")],
+  ["format", "Content not checked", (report) => report.content.status === "format"],
+];
+const testOf = (rows, key) => rows.find(([one]) => one === key)?.[2] || (() => true);
+/** True when a report is among those asked for. filter is {finding, kind, need}, each empty for all. */
+export const shows = (report, { finding, kind, need } = {}) => testOf(FINDINGS, finding)(report) && (!kind || report.category.id === kind) && testOf(NEEDS, need)(report);
+
+/** The bar above a list: what was found, as buttons that narrow the list. */
+export function summary(reports, remarks, { filter, onFilter, exportCsv, text }) {
+  const shown = reports.filter((report) => shows(report, filter));
+  // A count says how many would show, given what is chosen in the other rows.
+  const chip = (row, key, label, verdict) => {
+    const count = reports.filter((report) => shows(report, { ...filter, [row]: key })).length;
+    const on = filter[row] === key;
+    return el("button", { type: "button", class: "chip", "aria-pressed": String(on), "data-verdict": verdict, "data-filter": key, disabled: !count && !on, onclick: () => onFilter({ ...filter, [row]: on ? null : key }) }, label, el("span", { class: "count" }, String(count)));
+  };
   const kinds = Object.keys(CATEGORIES).filter((id) => reports.some((report) => report.category.id === id));
-  const row = (head, some, tag = "td") => el("tr", {}, el("th", { scope: "row" }, head), STATUS.map(([status]) => el(tag, {}, count(some, (report) => report.content.status === status))), el(tag, {}, count(some, (report) => fixesOf(report).length > 0)));
+  const needs = NEEDS.filter(([, , test]) => reports.some(test));
   const count = (some, test) => String(some.filter(test).length || "–");
-  const list = (label, some) => some.length > 0 && el("p", {}, `${label}: `, some.map((report, i) => [i > 0 && ", ", button(`footnote ${report.footnote}`, () => goTo(report), { class: "plain" })]), ".");
+  const row = (head, some, tag = "td") => el("tr", {}, el("th", { scope: "row" }, head), STATUS.map(([status]) => el(tag, {}, count(some, (report) => report.content.status === status))), el(tag, {}, count(some, (report) => fixesOf(report).length > 0)));
+  const places = [...new Set(reports.map((report) => report.place))];
+  const rows = places.filter((place) => /^Row/.test(place)).length;
+  const notes = places.filter((place) => !/^(?:¶|Row)/.test(place)).length;
+  const named = (n, one) => n > 0 && `${n} ${one}${n === 1 ? "" : "s"}`;
   return el("section", { class: "sheet summary", "aria-label": "Summary" },
-    el("h2", {}, `${reports.length} ${reports.length === 1 ? "source" : "sources"} in ${new Set(reports.map((report) => report.footnote)).size} footnotes`),
-    el("p", {}, "Form is checked for every source. Content is checked for Commonwealth legislation only: whether a case, a State or foreign law, or a secondary source exists, and what it says, is not checked."),
-    el("table", {},
-      el("thead", {}, el("tr", {}, ["Kind of source", ...STATUS.map(([, label]) => label), "Form to correct"].map((head) => el("th", { scope: "col" }, head)))),
-      el("tbody", {}, kinds.map((id) => row(CATEGORIES[id][0], reports.filter((report) => report.category.id === id)))),
-      el("tfoot", {}, row("Total", reports, "th"))),
-    remarks.map((remark) => el("p", { class: "warn" }, remark)),
-    list("References that lead nowhere", reports.filter((report) => report.repeats?.broken)),
-    list("Not classified", reports.filter((report) => report.category.id === "unclassified")),
-    list("Details to add, shown in {braces}", reports.filter((report) => /\{/.test(report.form.corrected || ""))),
-    el("p", { class: "line-up" }, copies(() => footnotes(reports), "Copy corrected footnotes"), button("Export CSV", exportCsv)));
+    el("div", { class: "line-up" }, el("h2", {}, named(reports.length, "citation")), el("span", { class: "hint" }, `in ${[named(places.length - notes - rows, "paragraph"), named(rows, "table row"), named(notes, "footnote")].filter(Boolean).join(", ")}`),
+      (filter.finding || filter.kind || filter.need) && el("span", { role: "status" }, `Showing ${shown.length}. `, button("Show all", () => onFilter({}), { class: "plain" }))),
+    el("div", { class: "chips findings", role: "group", "aria-label": "Show by finding" }, FINDINGS.filter(([code, , test]) => code !== "exists" || reports.some(test)).map(([code, label]) => chip("finding", code, label, code))),
+    needs.length > 0 && el("div", { class: "chips", role: "group", "aria-label": "Show by what to do" }, needs.map(([key, label]) => chip("need", key, label))),
+    kinds.length > 1 && el("div", { class: "chips", role: "group", "aria-label": "Show by kind of source" }, kinds.map((id) => chip("kind", id, CATEGORIES[id][0]))),
+    remarks.map((remark) => el("p", { class: "hint" }, remark)),
+    el("p", { class: "hint" }, "Form is checked for every citation. Content is checked for Commonwealth legislation only: whether a case, a State or foreign law, or a secondary source exists, and what it says, is not checked."),
+    el("div", { class: "line-up" }, copies(() => corrected(shown), text ? "Copy corrected citations" : "Copy corrected footnotes"), button("Export CSV", exportCsv),
+      el("details", { class: "table" }, el("summary", {}, "Count by kind and content check"),
+        el("table", {},
+          el("thead", {}, el("tr", {}, ["Kind of source", ...STATUS.map(([, label]) => label), "Form to correct"].map((head) => el("th", { scope: "col" }, head)))),
+          el("tbody", {}, kinds.map((id) => row(CATEGORIES[id][0], reports.filter((report) => report.category.id === id)))),
+          el("tfoot", {}, row("Total", reports, "th"))))));
 }
 
 /** One source with no finding to sign: what it is, its corrected form, what changed and what was checked. */
 export function entry(report, details) {
-  const { input, form, category, content, footnote, repeats, verdict, links, location: place, source, notices } = report;
+  const { input, form, category, content, place: at, repeats, verdict, links, location: place, source, notices } = report;
   const fixes = fixesOf(report);
   const rule = (issue, lead = "") => el("li", {}, `${lead}${issue.message}`, el("span", { class: "hint" }, ` AGLC4 r ${issue.rule}`));
   const notes = form.issues.filter((issue) => issue.level !== "fix");
-  return el("article", { class: "entry", "data-content": content.status, "data-kind": category.id, tabindex: "-1", "aria-label": `Footnote ${footnote}: ${category.label}` },
-    el("header", { class: "line-up" }, el("span", { class: "number" }, footnote), el("strong", {}, category.label), category.rule && el("span", { class: "hint" }, `AGLC4 r ${category.rule}`), el("span", { class: "capsule" }, content.label)),
+  return el("article", { class: "entry", "data-content": content.status, "data-kind": category.id, tabindex: "-1", "data-finding": verdict.code, "aria-label": `${placeOf(report)}: ${category.label}` },
+    el("header", { class: "line-up" }, el("span", { class: "number" }, at), el("strong", {}, category.label), category.rule && el("span", { class: "hint" }, `AGLC4 r ${category.rule}`), el("span", { class: "capsule" }, VERDICTS[verdict.code] ? verdict.label : content.label)),
+    input.claim && el("p", { class: "claim" }, input.claim),
     formLabel(report),
     has(report) ? el("p", { class: "law" }, written(form.runs), ending(form.runs), " ", copies(() => [[written(form.runs), ending(form.runs)]])) : el("p", { class: "law" }, input.citation),
     fixes.length > 0 && el("p", { class: "hint" }, `Entered as: ${input.citation}`),
