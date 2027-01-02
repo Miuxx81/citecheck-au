@@ -1,26 +1,13 @@
-// Side branch only. Reads the names of Commonwealth regulations and rules in force from the Register's
-// own API, one page at a time with a pause, and prints them packed. At most 40 requests.
-import { gzipSync } from "node:zlib";
 const API = "https://api.prod.legislation.gov.au/v1/titles";
-let asked = 0;
-async function ask(params) {
-  if (asked >= 40) throw new Error("Stopped at 40 requests.");
-  asked += 1;
+const L = "collection eq 'LegislativeInstrument'";
+for (const q of [
+  `$filter=${L}&$top=1`,
+  `$filter=${L} and isInForce eq true&$top=1&$count=true&$select=id,name`,
+  `$filter=${L} and isInForce eq true and isPrincipal eq true&$top=1&$count=true&$select=id,name`,
+  `$filter=${L} and contains(name,'Regulations')&$top=1&$count=true&$select=id,name`,
+  `$filter=${L} and isInForce eq true and startswith(id,'F2024L')&$top=1&$count=true&$select=id,name`,
+]) {
   await new Promise((done) => setTimeout(done, 1500));
-  const began = Date.now();
-  const reply = await fetch(`${API}?${Object.entries(params).map(([key, value]) => `$${key}=${encodeURIComponent(value)}`).join("&")}`, { signal: AbortSignal.timeout(90000) });
-  const text = await reply.text();
-  console.log(`request ${asked}: ${reply.status}, ${text.length} characters, ${Date.now() - began} ms`);
-  if (!reply.ok) throw new Error(text.slice(0, 400));
-  return JSON.parse(text);
+  const reply = await fetch(`${API}?${q.replace(/ /g, "%20").replace(/'/g, "%27")}`, { signal: AbortSignal.timeout(90000) });
+  console.log(`TRY ${reply.status} ${q}\n${(await reply.text()).slice(0, 900)}`);
 }
-const names = {};
-for (const word of ["Regulation", "Rules"]) {
-  for (let skip = 0; ; skip += 500) {
-    const { value } = await ask({ filter: `collection eq 'LegislativeInstrument' and isInForce eq true and isPrincipal eq true and contains(name,'${word}')`, select: "id,name,year,number", orderby: "id", top: 500, skip });
-    for (const { id, name } of value) names[name] = id;
-    if (value.length < 500) break;
-  }
-}
-console.log(`${Object.keys(names).length} names in ${asked} requests`);
-console.log("LIST"); const all = gzipSync(JSON.stringify(names)).toString("base64"); for (let at = 0; at < all.length; at += 4000) console.log(all.slice(at, at + 4000)); console.log("END");
