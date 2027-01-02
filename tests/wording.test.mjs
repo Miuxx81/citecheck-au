@@ -5,7 +5,7 @@ import { VERDICTS } from "../js/support.js";
 import { CASES } from "./evaluation/cases.mjs";
 import { FINAL } from "./evaluation/final.mjs";
 import { UNSEEN } from "./evaluation/unseen.mjs";
-import { file, newDesk } from "./helpers.mjs";
+import { file, newDesk, setUp } from "./helpers.mjs";
 
 const LABELS = ["Directly supported", "Inferred", "No basis found", "Cannot verify"];
 const pages = ["index.html", "method.html", "README.md", "citecheck_au.hocon", "essay-helper/essay_helper.hocon", "js/app.js", "js/checker.js", "js/support.js", "js/desk.js", "js/agent-tools.js"];
@@ -37,4 +37,14 @@ test("the published test results match the test sets", () => {
   const all = sets.flat();
   assert.ok(method.includes(`${all.length} propositions on 36 laws: ${count(all, "supported")} correct, ${count(all, "false")} wrong, ${count(all, "overstated")} overstated, ${count(all, "absent")} with a pinpoint that does not exist`));
   assert.match(method, /not an accuracy rate/);
+});
+
+test("the example on the first screen is what the checker finds", async () => {
+  const example = file("index.html").match(/<article id="example"[\s\S]*?<\/article>/)[0].replace(/<[^>]+>/g, "\n");
+  const [claim, title, pin, quote] = [/A person must not.*deceptive\.\n/, /Competition and Consumer Act 2010/, /s 18$/m, /A person must not.*deceive\./].map((pattern) => example.match(pattern)[0].trim());
+  const report = await setUp().check(`${title} (Cth) ${pin}`, claim);
+  assert.ok(example.includes(report.verdict.label));
+  assert.match(report.location.heading, /Meetings of Commission/);
+  assert.equal(report.elsewhere[0].pin, "sch 2 s 18(1)");
+  assert.ok(report.elsewhere[0].text.includes(quote));
 });

@@ -6,7 +6,15 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 const [address = "", folder = "pictures"] = process.argv.slice(2);
-const WANT = ["No basis found", "No basis found", "No basis found", "No basis found", "Directly supported", "Cannot verify"];
+const WANT = ["No basis found", "No basis found", "Directly supported"];
+const ACL = "Competition and Consumer Act 2010 (Cth) sch 2";
+const MISLEADING = "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.";
+// A right citation, an invented rule under a real section number, and an invented Act.
+const TYPED = [
+  [`${ACL} s 18(1)`, MISLEADING, "Directly supported", true],
+  [`${ACL} s 99`, "A consumer may recover three times the amount of the loss or damage.", "No basis found", true],
+  ["Artificial Intelligence (Safety) Act 2024 (Cth) s 5", "A developer must register a high-risk system.", "No basis found", false],
+];
 mkdirSync(folder, { recursive: true });
 const server = address ? null : spawn("node", ["scripts/serve_site.mjs", ".", "--port", "8092"], { stdio: "ignore" });
 if (server) await new Promise((done) => setTimeout(done, 1500));
@@ -15,7 +23,9 @@ let failed = 0;
 const say = (ok, text) => { if (!ok) failed += 1; console.log(`${ok ? "ok  " : "FAIL"} ${text}`); };
 
 async function open(width, height) {
-  const page = await (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: width > 600 ? 1.5 : 2 })).newPage();
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: width > 600 ? 1.5 : 2 });
+  if (process.env.STAND_IN) await (await import(process.env.STAND_IN)).default(context);
+  const page = await context.newPage();
   page.problems = [];
   page.register = [];
   page.on("pageerror", (error) => page.problems.push(error.message));
@@ -39,31 +49,47 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]
     const began = Date.now();
     await button.click();
     await finish(page);
-    const got = await page.locator("#result h2").first().innerText();
+    const got = await page.locator("#result h2").first().textContent();
     say(got.includes(want), `${name}: “${label}” → ${got} (${((Date.now() - began) / 1000).toFixed(1)} s)`);
     await page.locator("#result").screenshot({ path: `${folder}/${name}-${i + 1}.jpg`, type: "jpeg", quality: 80 });
   }
+  for (const [i, [citation, claim, want, hasText]] of TYPED.entries()) {
+    await page.fill("#claim", claim);
+    await page.fill("#citation", citation);
+    await page.click("#check-button");
+    await finish(page);
+    const sheet = await page.locator("#result .finding").first().evaluate((one) => ({
+      stamp: one.querySelector(".stamp")?.textContent, scale: [...one.querySelectorAll(".scale li")].map((item) => item.textContent).join("/"), exhibit: one.querySelector("figure blockquote")?.textContent.length || 0,
+      same: one.querySelectorAll(".proposition mark.same").length, none: one.querySelectorAll(".proposition mark.none").length, footnote: one.querySelector(".footnote i")?.textContent, notes: one.querySelector("aside")?.children.length || 0, sign: Boolean(one.querySelector(".sign form")), because: one.querySelector(".because")?.textContent,
+    }));
+    say(sheet.stamp === want && sheet.scale === "Directly supported/Inferred/No basis found/Cannot verify", `${name}: ${citation} → ${sheet.stamp}. ${sheet.because}`);
+    say((hasText ? sheet.exhibit > 0 : /No title/.test(sheet.because)) && sheet.footnote && sheet.sign && (sheet.notes > 0 || want === "Directly supported"), `${name}:   exhibit ${sheet.exhibit} characters, ${sheet.same} runs in both, ${sheet.none} words not there, footnote, ${sheet.notes} notes, signature`);
+    await page.locator("#result").screenshot({ path: `${folder}/${name}-typed-${i + 1}.jpg`, type: "jpeg", quality: 80 });
+  }
+  if (name === "desktop") {
+    await page.fill("#claim", MISLEADING);
+    await page.fill("#citation", `${ACL} s 18(1)`);
+    await page.click("#check-button");
+    await finish(page);
+    await page.locator(".proposition mark.same").first().click();
+    say(await page.locator("figure mark.lit").count() > 0, `${name}: pressing a word lights its counterpart in the provision`);
+  }
   // A right citation, a wrong section and a law that does not exist, pasted together.
-  await page.locator("#samples button").nth(6).click();
+  await page.check('[name="mode"][value="list"]');
+  await page.fill("#list", `${MISLEADING} | ${ACL} s 18(1).\n${MISLEADING} | Competition and Consumer Act 2010 (Cth) s 18.\nPrivacy Protection Act 1997 (Cth) s 12.`);
+  await page.click("#check-button");
   await finish(page);
-  const three = await page.locator("#result .finding").evaluateAll((all) => all.map((one) => {
-    const row = (label) => [...one.querySelectorAll("dt")].find((term) => term.textContent.startsWith(label))?.nextElementSibling;
-    return { finding: one.querySelector("h2").textContent, citation: row("Citation")?.querySelector(".law")?.textContent, provision: row("Provision")?.querySelector(".law-text")?.textContent.slice(0, 90) || "", closer: row("Closer provision")?.querySelector("strong")?.textContent || "", links: [...row("Source")?.querySelectorAll("a") || []].map((link) => link.href) };
-  }));
+  const three = await page.locator("#result .finding").evaluateAll((all) => all.map((one) => ({
+    number: one.querySelector(".number").textContent, finding: one.querySelector(".stamp").textContent, citation: one.querySelector(".footnote").textContent.replace("Copy", "").trim(), provision: one.querySelector("figure blockquote")?.textContent.slice(0, 90) || "",
+    closer: one.querySelectorAll("figure strong")[1]?.textContent || "", links: [...one.querySelectorAll(".provenance a")].map((link) => link.href),
+  })));
   for (const one of three) console.log(JSON.stringify(one));
   say(three.map((one) => one.finding).join("; ") === "Directly supported; No basis found; No basis found", `${name}: three footnotes → ${three.map((one) => one.finding).join("; ")}`);
   say(three.slice(0, 2).every((one) => one.provision && one.links.length === 2 && one.links.every((link) => /legislation\.gov\.au/.test(link))) && three.every((one) => one.citation), `${name}: text, links to the Register and AGLC4 form shown`);
-  await page.locator("#result").screenshot({ path: `${folder}/${name}-7.jpg`, type: "jpeg", quality: 80 });
-  if (name === "desktop") {
-    await page.check('[name="mode"][value="one"]');
-    await page.fill("#claim", "A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.");
-    await page.fill("#citation", "Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)");
-    await page.click("#check-button");
-    await finish(page);
-    const got = await page.locator("#result h2").first().innerText();
-    say(got.includes("Directly supported"), `${name}: typed in, CCA sch 2 s 18(1) → ${got}`);
-    await page.locator("#result").screenshot({ path: `${folder}/${name}-typed.jpg`, type: "jpeg", quality: 80 });
-  }
+  await page.locator("#result").screenshot({ path: `${folder}/${name}-three.jpg`, type: "jpeg", quality: 80 });
+  await page.click('nav [data-view="record"]');
+  await page.locator(".open").last().click();
+  say(await page.isChecked('[name="mode"][value="one"]') && (await page.inputValue("#citation")).includes("s 18"), `${name}: a check opened from the record fills the form with what was asked`);
   const left = () => page.evaluate(async () => [localStorage.getItem("citecheck-au.desk.v1") !== null, (await caches.keys()).some((key) => key.startsWith("citecheck-"))].some(Boolean));
   say(!(await left()), `${name}: nothing is left on the computer by default`);
   await page.check("#keep");

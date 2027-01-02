@@ -6,9 +6,11 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>CiteCheck AU</title>
   <meta name="description" content="Checks citations of Commonwealth legislation against the Federal Register of Legislation.">
+  <meta name="theme-color" content="#FAF6EE">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="agent-manifest" href="agent-manifest.json">
-  <link rel="preload" href="fonts/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="js/app.js"></script>
   <script type="module" src="site.js"></script>
@@ -26,83 +28,66 @@
   </header>
 
   <main>
-    <section id="check" class="view" aria-labelledby="check-title">
-      <h1 id="check-title">Check citations of Commonwealth legislation</h1>
-      <p>Commonwealth Acts, regulations and the Constitution. <strong>Cases and state or territory law are not checked.</strong></p>
-      <form id="check-form" novalidate>
-        <div class="field">
-          <span id="mode-title">Check</span>
-          <div class="line-up" role="radiogroup" aria-labelledby="mode-title">
+    <section id="check" aria-labelledby="check-title">
+      <h1 id="check-title">AI writes the draft. The register decides what stands.</h1>
+      <p class="lead">Checks a citation of Commonwealth legislation against the official text. Cases and state or territory law are not checked.</p>
+      <div class="desk">
+        <form id="check-form" class="sheet" novalidate>
+          <div class="line-up" role="radiogroup" aria-label="What to check">
             <label><input type="radio" name="mode" value="one" checked> One citation</label>
             <label><input type="radio" name="mode" value="list"> Several footnotes</label>
           </div>
-        </div>
-        <div id="one-fields">
-          <div class="field">
+          <div id="one-fields">
             <label for="claim">Proposition</label>
-            <textarea id="claim" name="proposition" class="law" rows="2" maxlength="1500" autocomplete="off" placeholder="The statement the citation supports. Leave blank to check existence only."></textarea>
-          </div>
-          <div class="field">
+            <textarea id="claim" name="proposition" class="law" rows="3" maxlength="1500" autocomplete="off" placeholder="The statement the citation supports. Leave blank to check only that it exists."></textarea>
             <label for="citation">Citation</label>
             <input id="citation" name="citation" class="law" type="text" maxlength="400" autocomplete="off" spellcheck="false" placeholder="Privacy Act 1988 (Cth) s 26WK(2)">
           </div>
-        </div>
-        <div id="list-fields" class="field" hidden>
-          <label for="list">Footnotes</label>
-          <div>
-            <textarea id="list" name="footnotes" class="law" rows="6" maxlength="12000" autocomplete="off" spellcheck="false" placeholder="Privacy Act 1988 (Cth) s 6(1).&#10;Proposition | Privacy Act 1988 (Cth) s 26WK(2)."></textarea>
-            <p class="hint">One per line. To check support: proposition | citation</p>
+          <div id="list-fields" hidden>
+            <label for="list">Footnotes, one per line</label>
+            <textarea id="list" name="footnotes" class="law" rows="7" maxlength="12000" autocomplete="off" spellcheck="false" placeholder="Privacy Act 1988 (Cth) s 6(1).&#10;Proposition | Privacy Act 1988 (Cth) s 26WK(2)." aria-describedby="list-hint"></textarea>
+            <p id="list-hint" class="hint">To check support, write: proposition | citation</p>
           </div>
-        </div>
-        <div class="field">
-          <label for="as-at">As at</label>
-          <div class="line-up">
-            <input id="as-at" name="as-at" type="date" min="1901-01-01" aria-describedby="as-at-hint">
-            <span id="as-at-hint" class="hint">Blank for current law</span>
+          <div class="line-up foot">
+            <label>Law as at <input id="as-at" name="as-at" type="date" min="1901-01-01"></label>
             <button id="check-button" class="primary" type="submit">Check</button>
           </div>
-        </div>
-        <div class="field">
-          <span>Saving</span>
-          <div class="line-up">
-            <label><input id="keep" type="checkbox"> Keep checks on this computer</label>
-            <span class="hint">Off: cleared when this tab closes. Leave off on a shared computer.</span>
-          </div>
-        </div>
-        <div class="field">
-          <span>Findings</span>
-          <div id="scale"></div>
-        </div>
-        <div class="field">
-          <span id="samples-title">Examples</span>
-          <ul id="samples" class="line-up" aria-labelledby="samples-title"></ul>
-        </div>
-        <p id="check-status" role="status"></p>
-      </form>
+          <p id="check-status" role="status"></p>
+          <p class="line-up hint">Examples: <span id="samples" class="line-up"></span></p>
+        </form>
+        <!-- A real result, kept in the page so that it shows at once. tests/wording.test.mjs checks it against the checker. -->
+        <article id="example" class="sheet" data-verdict="no_basis" aria-label="Example result">
+          <p class="line-up"><span class="capsule">No basis found</span> <span class="hint">Example</span></p>
+          <p class="law">A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.</p>
+          <p class="law cited"><i>Competition and Consumer Act 2010</i> (Cth) s 18</p>
+          <p>Section 18 concerns meetings of the Commission. The words are in sch 2 s 18(1):</p>
+          <blockquote class="law">A person must not, in trade or commerce, engage in conduct that is misleading or deceptive or is likely to mislead or deceive.</blockquote>
+          <p class="hint">Federal Register of Legislation, text in force from 1 January 2027</p>
+        </article>
+      </div>
       <div id="result" aria-label="Result" role="region" tabindex="-1" hidden></div>
     </section>
 
-    <section id="record" class="view" aria-labelledby="record-title" hidden>
+    <section id="record" aria-labelledby="record-title" hidden>
       <h1 id="record-title">Record</h1>
-      <p id="desk-summary"></p>
+      <p id="desk-summary" class="lead"></p>
       <div id="desk-tools" class="line-up">
         <select id="desk-filter" aria-label="Show">
           <option value="all">All</option>
-          <option value="waiting">To review</option>
-          <option value="decided">Decided</option>
+          <option value="waiting">Unsigned</option>
+          <option value="decided">Signed</option>
         </select>
         <button id="export-csv" type="button">Export CSV</button>
-        <button id="clear-desk" type="button">Clear</button>
       </div>
-      <ol id="desk-list"></ol>
-      <p id="saved" class="hint"></p>
+      <div id="desk-list"></div>
     </section>
 
-    <section id="assistant" class="view" aria-labelledby="assistant-heading" hidden>
-      <h1 id="assistant-heading">Assistant</h1>
-      <p>Three AI agents: one runs checks, one reads the provision, one looks for exceptions. They cannot change a finding. Uses your own AI key; messages go to that provider. The key stays in this browser until you remove it, so do not add one on a shared computer.</p>
+    <section id="assistant" aria-labelledby="assistant-heading" hidden>
+      <h1 id="assistant-heading">AI readers</h1>
+      <p class="lead">Three AI readers: one runs checks, one reads the provision, one looks for exceptions. Their readings are advisory. They cannot alter a finding or sign the record.</p>
+      <p class="hint">Uses your own AI key; messages go to that provider. The key stays in this browser until you remove it, so do not add one on a shared computer.</p>
       <p id="assistant-status" class="hint" role="status">Connecting…</p>
-      <div id="agent-app">
+      <div id="agent-app" class="sheet">
         <div data-ns-slot="header"></div>
         <div class="assistant-panels">
           <div data-ns-slot="chat"></div>
@@ -114,7 +99,8 @@
   </main>
 
   <footer>
-    <p>Compares wording only. Not legal advice. Legislation: <a href="https://www.legislation.gov.au/" rel="noopener">Federal Register of Legislation</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, reformatted.</p>
+    <p class="line-up"><span id="saved"></span> <label><input id="keep" type="checkbox"> Keep checks on this computer</label> <button id="clear-desk" class="plain" type="button">Clear</button></p>
+    <p>Commonwealth Acts, regulations and the Constitution only. Compares wording; does not reason about law. Not legal advice. Legislation: <a href="https://www.legislation.gov.au/" rel="noopener">Federal Register of Legislation</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, reformatted.</p>
   </footer>
 </body>
 </html>

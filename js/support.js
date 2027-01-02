@@ -166,11 +166,13 @@ function rulesOf(lines) {
 }
 
 /** What stops a proposition from following the text. Figures, "must" and "may" have their own checks. */
-function explain({ extra, absent = extra, order, left }) {
-  const added = [...new Set(absent)].filter((word) => !/^[$\d]/.test(word) && !COUNTED.test(word) && !FORCE_WORD.test(word));
+function explain({ extra, absent = extra, order, left }, marks = []) {
+  const others = marks.filter((mark) => mark.kind === "other");
+  const added = [...new Set(absent)].filter((word) => !/^[$\d]/.test(word) && !COUNTED.test(word) && !FORCE_WORD.test(word) && !others.some((mark) => mark.word === word));
   const gone = left.filter((words) => !FORCE_WORD.test(words));
   return [
     added.length ? `Not in the provision: ${listed(added, 6)}.` : absent.length < extra.length ? "Some words appear only in the section heading." : "",
+    ...others.map((mark) => `Paraphrase: “${mark.word}” for “${mark.line.text.slice(...mark.law)}”.`),
     order ? "Same words, different order or rule. Check who must act and which figure applies." : "",
     gone.length ? `Omitted: ${listed(gone, 3)}.` : "",
   ].filter(Boolean);
@@ -189,20 +191,22 @@ function compareForce(says, law) {
  * Compare a proposition with located text.
  *
  * :param located: A "found" result from statute.locate().
- * :return: {verdict, basis, reasons, review, absent, omitted, elsewhere}. absent are the
- *   proposition's words that the provision lacks, omitted the provision's words left out.
+ * :return: {verdict, basis, reasons, review, omitted, marks, elsewhere}. omitted holds the
+ *   provision's words left out. marks say which words stand in both texts.
  */
-export function assess(claim, located, act) {
+export function assess(written, located, act) {
+  const claim = written.replace(/\s+/g, " ").trim();
   const { rare } = indexOf(act);
   const lines = located.lines.filter((line) => line.kind !== "heading");
   const text = textOf(lines);
   const { quotes, rest } = readQuotes(claim);
   const own = quotes.length ? rest : claim;
   const terms = contentTerms(own);
-  if (!quotes.length && !terms.size) return { verdict: "unverifiable", basis: "nothing to compare", reasons: ["The proposition has no words that can be compared with the provision."], review: ["Read the provision and decide."], absent: [], omitted: [], elsewhere: [] };
+  if (!quotes.length && !terms.size) return { verdict: "unverifiable", basis: "nothing to compare", reasons: ["The proposition has no words that can be compared with the provision."], review: ["Read the provision and decide."], omitted: [], marks: [], elsewhere: [] };
   const provisions = located.provisions || [located.provision];
   const groups = provisions.flatMap(({ number }) => rulesOf(lines.filter((line) => !line.section || line.section === number)));
   const path = follow(claim, groups, located.heading || "", quotes.length > 0);
+  const marks = markUp(path, lines);
   const share = overlap(terms, contentTerms(`${located.heading || ""} ${text}`), rare);
   const findings = [];
   const find = (verdict, basis, ...reasons) => findings.push({ verdict, basis, reasons });
@@ -221,12 +225,12 @@ export function assess(claim, located, act) {
 
   if (quotes.length) {
     if (!lost.length) find("direct", "verbatim", quotes.length === 1 ? "The quotation is exact." : `All ${quotes.length} quotations are exact.`);
-    if (!lost.length && terms.size && !path.follows && !path.short) find("inferred", "quotation only", "The words around the quotation are not confirmed.", ...explain(path));
+    if (!lost.length && terms.size && !path.follows && !path.short) find("inferred", "quotation only", "The words around the quotation are not confirmed.", ...explain(path, marks));
   } else if (path.follows) find("direct", "close wording", "Follows the wording of the provision. No condition, exception or figure is omitted.");
   else if (share >= 0.4) {
-    const why = explain(path);
+    const why = explain(path, marks);
     find("inferred", path.extra.length ? "words added" : path.order ? "order differs" : path.left.length ? "words left out" : "partial wording", ...(why.length || findings.length ? why : [terms.size >= 3 ? "Related provision. The proposition is not stated in these terms." : "The proposition is too short to compare."]));
-  } else find("no_basis", "different topic", "The provision has few words in common with the proposition.", ...explain({ ...path, order: false, left: [] }));
+  } else find("no_basis", "different topic", "The provision has few words in common with the proposition.", ...explain({ ...path, order: false, left: [] }, marks));
 
   // Another subsection in the same citation can cut this one down.
   const limit = groups.length > 1 && groups.map((rule) => normalise(textOf(rule))).find((other) => /^however\b|\b(?:does|do) not apply\b/.test(other));
@@ -239,7 +243,19 @@ export function assess(claim, located, act) {
   const { verdict, basis } = findings[0];
   const elsewhere = verdict === "direct" ? [] : findElsewhere(act, { claim, quotes: lost, terms, share, skip: located.lines });
   const review = { inferred: ["Read the provision and decide."], direct: basis === "close wording" ? ["Wording matched. Meaning is not assessed."] : [], no_basis: [elsewhere.length ? "Check the suggested provision." : "Read the provision: it may use other words for the same thing."] }[verdict];
-  return { verdict, basis, reasons: findings.filter((item) => item.verdict !== "direct" || verdict === "direct" || item.basis === "verbatim").flatMap((item) => item.reasons), review, absent: [...new Set([...figures.map((item) => item.text), ...(path.absent || [])])], omitted: path.left, elsewhere };
+  return { verdict, basis, reasons: findings.filter((item) => item.verdict !== "direct" || verdict === "direct" || item.basis === "verbatim").flatMap((item) => item.reasons), review, omitted: path.left, marks, elsewhere };
+}
+
+/** Where both texts agree ("same"), use other words of the same force ("other"), or the provision has nothing ("none"). */
+function markUp({ pairs, gaps }, lines) {
+  const marks = pairs.map(({ claim, line, law }) => ({ kind: "same", claim, line, law }));
+  for (const { word, claim } of gaps) {
+    const force = [FORBIDS, OBLIGES, PERMITS].find((pattern) => pattern.test(word));
+    const line = force && lines.find((one) => force.test(one.text));
+    const at = line?.text.match(force);
+    marks.push(at ? { kind: "other", word, claim, line, law: [at.index, at.index + at[0].length] } : { kind: "none", claim });
+  }
+  return marks.sort((a, b) => a.claim[0] - b.claim[0]);
 }
 
 /** The provisions closest to a proposition, when its citation gives nothing to compare it with. */

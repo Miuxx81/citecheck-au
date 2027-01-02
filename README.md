@@ -83,7 +83,7 @@ node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 
 | Path | Holds |
 | --- | --- |
-| `index.html`, `styles.css`, `js/app.js` | The page |
+| `index.html`, `styles.css`, `js/app.js` | The page. Each result is set out like a page of a brief: proposition, footnote, exhibit, notes in the margin, signature |
 | `js/citation.js`, `js/aglc.js` | Reading citations, AGLC4 form |
 | `js/frl.js`, `js/epub.js`, `js/statute.js` | The Register's API, its EPUB files, and sections with positions |
 | `js/follow.js`, `js/support.js`, `js/checker.js` | Whether a claim follows the text, the verdict, and one check from start to finish |

@@ -14,8 +14,10 @@ try {
   }));
   const needsKey = !engine.mockLLM && !engine.publisherFundedLLM && (!engine.byokKey || engine.byokKey === "demo");
   status.textContent = needsKey ? "AI key needed. Add it under AI model settings." : "Ready.";
+  // The key belongs to the settings, below the chat.
+  for (const box of document.querySelectorAll('[data-ns-slot="settings"] details')) box.open = false;
   const first = document.querySelector("#ns-msgs .ns-msg.bot");
-  if (first && !needsKey) first.textContent = "Enter a proposition and its citation, or a check number such as C1.";
+  if (first && !needsKey) first.textContent = "Enter a proposition and its citation, or a check number: C1 is [1].";
 } catch (error) {
   status.textContent = "The assistant did not load. Checking still works.";
   console.error(error);

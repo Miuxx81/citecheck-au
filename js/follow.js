@@ -49,11 +49,12 @@ export function sentences(lines) {
   const close = () => { if (current.length) all.push(current); current = []; };
   for (const line of lines) {
     if (line.kind === "heading" || line.kind === "note" || line.kind === "table" || /^(?:Note|Example)(?: \d+)?:/.test(line.text)) continue;
-    const pieces = line.text.split(/(?<=[a-z0-9)’'”"]\.)\s+(?=[A-Z“‘(])/);
-    pieces.forEach((text, i) => {
+    let from = 0;
+    line.text.split(/(?<=[a-z0-9)’'”"]\.)\s+(?=[A-Z“‘(])/).forEach((text, i) => {
       if (i > 0) close();
+      from = line.text.indexOf(text, from);
       const join = text.match(/[;,]?\s*\b(and|or)$/i)?.[1]?.toLowerCase() || null;
-      current.push({ text, label: i === 0 ? line.label : "", depth: line.label ? line.path.length : 0, join, words: tokens(text) });
+      current.push({ line, from, text, label: i === 0 ? line.label : "", depth: line.label ? line.path.length : 0, join, words: tokens(text) });
       if (/\.$/.test(text.trim())) close();
     });
   }
@@ -113,13 +114,17 @@ function align(claim, flat, heading) {
  * :param heading: The section's heading. A claim may use its words to name the subject.
  * :param quoted: True when the claim quotes the provision. Then plain words may be left out,
  *   but not words that could change the meaning.
- * :return: {follows, extra, left, order, sentence}. left holds the provision's words that the
- *   claim leaves out and should not.
+ * :return: {follows, extra, left, order, pairs, gaps}. left holds the provision's words that the
+ *   claim leaves out and should not. pairs are runs of words found in both, as {claim: [from, to],
+ *   line, law: [from, to]}. gaps are the claim's words that the provision does not have.
  */
 export function follow(claim, groups, heading = "", quoted = false) {
-  const words = tokens(withoutPointer(claim));
+  const bare = withoutPointer(claim);
+  const words = tokens(bare);
+  const at = (token) => [token.start + claim.length - bare.length, token.end + claim.length - bare.length];
   const named = new Set(tokens(heading).map((token) => token.key));
-  if (words.length < 3) return { follows: false, short: true, extra: [], left: [], order: false };
+  const none = { follows: false, extra: [], left: [], order: false, pairs: [], gaps: [] };
+  if (words.length < 3) return { ...none, short: true };
   let chosen = null;
   for (const lines of groups) {
     for (const pieces of sentences(lines)) {
@@ -129,11 +134,20 @@ export function follow(claim, groups, heading = "", quoted = false) {
       if (!chosen || total < chosen.total) chosen = { places, total, flat, pieces };
     }
   }
-  if (!chosen || chosen.places.every((place) => place === null)) return { follows: false, extra: words.map((token) => token.word), left: [], order: false };
+  if (!chosen || chosen.places.every((place) => place === null)) return { ...none, extra: words.map((token) => token.word), gaps: words.map((token) => ({ word: token.word, claim: at(token) })) };
   const { places, flat, pieces } = chosen;
+  const pairs = [];
+  places.forEach((place, i) => {
+    if (place === null || (JOIN.has(words[i].key) && places[i - 1] !== place - 1)) return;
+    const { line, from } = pieces[flat[place].piece];
+    const last = pairs.at(-1);
+    // Words that stand side by side in both texts make one run.
+    if (last && last.i === i - 1 && last.place === place - 1 && last.line === line) { last.claim[1] = at(words[i])[1]; last.law[1] = from + flat[place].end; Object.assign(last, { i, place }); } else pairs.push({ i, place, line, claim: at(words[i]), law: [from + flat[place].start, from + flat[place].end] });
+  });
   const keys = new Set(groups.flatMap((lines) => sentences(lines)).flat().flatMap((piece) => piece.words.map((token) => token.key)));
   const begins = places.findIndex((place) => place !== null);
   const extra = [];
+  const gaps = [];
   // Same words, but in another order or in another rule of the same provision.
   let order = false;
   words.forEach((token, i) => {
@@ -141,13 +155,15 @@ export function follow(claim, groups, heading = "", quoted = false) {
     // The claim may open by naming its subject in the heading's words.
     if (i < begins && named.has(token.key) && !critical(token)) return;
     if (keys.has(token.key) && !JOIN.has(token.key)) order = true;
-    else extra.push(token.word);
+    else {
+      extra.push(token.word);
+      if (!named.has(token.key)) gaps.push({ word: token.word, claim: at(token) });
+    }
   });
   const left = leftOut(places.filter((place) => place !== null), flat, pieces, quoted);
   // A word that only the heading has still counts as added, but it is not "not there".
   const follows = !extra.length && !order && !left.length;
-  const absent = extra.filter((word) => !tokens(word).some((token) => named.has(token.key)));
-  return { follows, extra, absent, left: [...new Set(left)], order, sentence: pieces.map((piece) => `${piece.label ? `${piece.label} ` : ""}${piece.text}`).join(" ") };
+  return { follows, extra, absent: gaps.map((gap) => gap.word), left: [...new Set(left)], order, pairs, gaps };
 }
 
 /** Where the bracket around a place in the text opens, counted from 1, or 0 when there is none. */

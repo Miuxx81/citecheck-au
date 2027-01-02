@@ -40,7 +40,7 @@ export class Checker {
     const cite = parseCitation(citation);
     const report = {
       input: { citation: String(citation || "").trim(), claim: String(claim || "").trim(), asAt: asAt || "" },
-      kind: cite.type, checkedAt: this.now().toISOString(), source: null, location: null, text: [], notices: [], elsewhere: [], links: [], absent: [], omitted: [],
+      kind: cite.type, checkedAt: this.now().toISOString(), source: null, location: null, text: [], notices: [], elsewhere: [], links: [], omitted: [], marks: [],
     };
     const note = (text, review = false) => report.notices.push({ text, review });
     let result;
@@ -92,7 +92,7 @@ export class Checker {
     this.register.warm(name, cite.constitution, asAt).catch(() => {});
     const { title, renamedFrom, similar } = await this.register.findTitle(name, cite.constitution);
     if (!title) {
-      throw new Stop(cite.jurisdiction ? "no_basis" : "unverifiable", "title not found", [`No title “${name}” on the Federal Register of Legislation.`, ...alike(similar),
+      throw new Stop(cite.jurisdiction ? "no_basis" : "unverifiable", "title not found", [`No title “${name}” on the Federal Register of Legislation.`, ...(similar.length ? alike(similar) : ["No Act in force has a similar title."]),
         ...(cite.jurisdiction ? [] : ["No jurisdiction given. State and territory Acts are not on this Register."])], ["Check the title and year."]);
     }
     const version = await this.register.findVersion(title.id, asAt);
@@ -121,6 +121,8 @@ export class Checker {
     const { trail = [], heading = "", file, anchor } = hits[0] || missing.find((item) => item.file) || {};
     report.location = { status: missing.length ? (hits.length ? "partly found" : missing[0].status) : "found", label: located.map((item) => item.label).join(", "), trail, heading, officialUrl: file && file + (anchor ? `#${anchor}` : "") };
     const gaps = missing.map((item) => explainMissing(item, asAt));
+    // The same line objects go to the page and to the comparison, so a mark can name its line.
+    for (const item of hits) item.lines = item.lines.map((line) => ({ section: item.provision.number, ...line }));
     report.text = hits.length ? hits.flatMap((item) => (hits.length > 1 ? [{ kind: "heading", label: item.label, text: item.heading, path: [] }, ...item.lines] : item.lines)) : missing[0].lines;
     if (!hits.length) {
       report.elsewhere = claim ? closest(claim, act) : [];
@@ -129,9 +131,10 @@ export class Checker {
     if (!claim) return gaps.length ? new Stop("no_basis", "pinpoint not found", gaps, ["Check the missing pinpoint."]) : new Stop(null, "exists", ["The law and pinpoint exist. No proposition was given, so support is not assessed."]);
     const result = assess(claim, {
       provisions: hits.flatMap((item) => item.provisions), heading: hits.map((item) => item.heading).join(" "), wide: hits.some((item) => item.wide),
-      lines: hits.flatMap((item) => item.lines.map((line) => ({ section: item.provision.number, ...line }))),
+      lines: hits.flatMap((item) => item.lines),
     }, act);
-    Object.assign(report, { elsewhere: result.elsewhere, absent: result.absent, omitted: result.omitted });
+    Object.assign(report, { elsewhere: result.elsewhere, omitted: result.omitted, marks: result.marks.map(({ word, ...mark }) => ({ ...mark, line: mark.line && report.text.indexOf(mark.line) })) });
+    report.input.claim = claim.replace(/\s+/g, " ");
     return gaps.length ? new Stop("no_basis", "pinpoint not found", [...gaps, ...result.reasons], result.review) : new Stop(result.verdict, result.basis, result.reasons, result.review);
   }
 }
@@ -141,5 +144,5 @@ function explainMissing({ status, pin, label, provision, subsections, hasSchedul
   if (status === "no_subprovision") return `${wordFor(provision)} ${provision.number} exists. ${label} does not. ${subsections.length ? `It has ${subsections.map((sub) => (sub.includes(".") ? sub : `(${sub})`)).join(", ")}.` : "It has no numbered subsections."}`;
   if (!hasSchedule) return `No schedule ${pin.within.sch || pin.number} with numbered provisions in this law.`;
   const hint = inSchedules.length ? ` Schedule ${inSchedules.join(" and ")} has a provision with that number.` : nearby.length ? ` Nearest: ${nearby.slice(0, 8).join(", ")}.` : last ? ` Sections run from ${first} to ${last}.` : "";
-  return `No ${label} in this law.${hint}${asAt ? "" : " If repealed, set “As at” to an earlier date."}`;
+  return `No ${label} in this law.${hint}${asAt ? "" : " If repealed, set “Law as at” to an earlier date."}`;
 }
