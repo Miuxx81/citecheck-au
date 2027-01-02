@@ -1,5 +1,6 @@
 // Reads Commonwealth legislation from the Federal Register of Legislation's public API.
 // Free, no key, and it lets other sites' pages read it, so no server sits in between.
+import { FORMER_NAMES } from "../data/former-names.js";
 
 export const API = "https://api.prod.legislation.gov.au/v1";
 export const SITE = "https://www.legislation.gov.au";
@@ -11,6 +12,7 @@ export class RegisterUnavailable extends Error {}
 const quote = (text) => `'${text.replace(/'/g, "''")}'`;
 const query = (path, options) => `${API}/${path}?${Object.entries(options).map(([key, value]) => `$${key}=${encodeURIComponent(value)}`).join("&")}`;
 const day = (stamp) => (stamp ? String(stamp).slice(0, 10) : null);
+const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
 export class Register {
   /**
@@ -68,16 +70,36 @@ export class Register {
       const exact = await this.get(query("titles", { filter: `name eq ${quote(name)}`, select, top: 5 }));
       const best = pick(exact?.value);
       if (best) return { title: best, renamedFrom: null };
-      // Ask for both at once. Every Act's identifier starts with C, and saying so cuts the
-      // search for an old name from as long as 30 seconds to about 3.
       const similar = this.similar(name);
-      const old = await this.get(query("versions", { filter: `${/\bAct\b/.test(name) ? "startswith(titleId,'C') and " : ""}name eq ${quote(name)}`, orderby: "start desc", select: "titleId,name,start,end", top: 1 }));
-      if (old?.value?.length) {
-        const title = await this.get(`${API}/titles('${old.value[0].titleId}')`);
-        if (title) return { title, renamedFrom: { name: old.value[0].name, until: day(old.value[0].end) } };
+      const title = /\bAct\b/.test(name) ? await this.renamedAct(name, select) : await this.renamedOther(name);
+      if (title) {
+        // Each record says when a name began, so a name ended when the next one began.
+        const names = [...(title.nameHistory || [])].sort((a, b) => (a.start < b.start ? -1 : 1));
+        const at = names.findLastIndex((item) => same(item.name, name));
+        return { title, renamedFrom: { name: names[at]?.name || name, until: at < 0 ? null : day(names[at + 1]?.start) } };
       }
       return { title: null, similar: await similar };
     });
+  }
+
+  /**
+   * The Act that once had this name, or null. The Register can take half a minute to search
+   * old names, so look in the list the site carries, then ask for the names of all the Acts
+   * of that year, which takes a second and catches a change made since the list was read.
+   */
+  async renamedAct(name, select) {
+    const known = Object.keys(FORMER_NAMES).find((past) => same(past, name));
+    if (known) return this.get(`${API}/titles('${FORMER_NAMES[known]}')`);
+    const year = name.match(/\b(?:19|20)\d\d$/)?.[0];
+    if (!year) return null;
+    const acts = await this.get(query("titles", { filter: `collection eq 'Act' and year eq ${year}`, select, top: 500 }));
+    return acts?.value?.find((title) => title.nameHistory?.some((past) => same(past.name, name))) || null;
+  }
+
+  /** The same for rules and regulations, by the slow way. */
+  async renamedOther(name) {
+    const old = await this.get(query("versions", { filter: `name eq ${quote(name)}`, orderby: "start desc", select: "titleId", top: 1 }));
+    return old?.value?.length ? this.get(`${API}/titles('${old.value[0].titleId}')`) : null;
   }
 
   /**

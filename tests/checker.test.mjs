@@ -97,3 +97,19 @@ test("only the Register is contacted, and the claim never leaves the page", asyn
     assert.ok(!/zebra|confidential|austlii/i.test(address), address);
   }
 });
+
+test("an old name is found without the Register's slow search", async () => {
+  const site = setUp();
+  const listed = await site.check("Trade Practices Act 1974 (Cth) s 18", "");
+  assert.match(listed.notices.map((notice) => notice.text).join(" "), /called “Trade Practices Act 1974” until 1 January 2011/);
+  const fresh = await site.register.findTitle("Lately Renamed Act 1991");
+  assert.equal(fresh.title.name, "Newly Named Act 2026");
+  assert.equal(site.fake.log.filter((address) => /\/versions\?/.test(address)).length, 0);
+});
+
+test("a law that never existed is settled by quick questions only", async () => {
+  const site = setUp();
+  const report = await site.check("Privacy Protection Act 1997 (Cth) s 12", "");
+  assert.equal(report.verdict.code, "no_basis");
+  assert.equal(site.fake.log.filter((address) => /\/versions\?/.test(address)).length, 0);
+});

@@ -97,7 +97,7 @@ export class Checker {
       kind: "legislation", status: "found", id: title.id, name: title.name, collection: title.collection, inForce: title.isInForce,
       url: `${SITE}/${title.id}/latest/text`,
     };
-    if (renamedFrom) report.notices.push({ kind: "renamed", text: `This law was called “${renamedFrom.name}” until ${niceDay(renamedFrom.until)}. It is now “${title.name}”.` });
+    if (renamedFrom) report.notices.push({ kind: "renamed", text: `This law was called “${renamedFrom.name}”${renamedFrom.until ? ` until ${niceDay(renamedFrom.until)}` : " before"}. It is now “${title.name}”.` });
     if (!title.isInForce) report.notices.push({ kind: "not in force", text: `The Register lists this law as ${/repeal/i.test(title.status) ? "repealed" : "no longer in force"}.`, review: true });
     if (!version || !version.registerId) {
       return this.finish(report, cite, "unverifiable", "no text for that date", [report.input.asAt ? `The Register has no published text of this law for ${niceDay(report.input.asAt)}.` : "The Register has no published text of this law yet."], ["Try another date, or open the Register."]);

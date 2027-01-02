@@ -41,7 +41,8 @@ export function zip(files) {
 
 const TITLES = [
   { id: "C2004A03712", name: "Privacy Act 1988", collection: "Act", status: "InForce", isInForce: true },
-  { id: "C2004A00109", name: "Competition and Consumer Act 2010", collection: "Act", status: "InForce", isInForce: true },
+  { id: "C2004A00109", name: "Competition and Consumer Act 2010", collection: "Act", status: "InForce", isInForce: true, year: 1974, nameHistory: [{ name: "Trade Practices Act 1974", start: "1974-08-24T00:00:00" }, { name: "Competition and Consumer Act 2010", start: "2011-01-01T00:00:00" }] },
+  { id: "C2004A88888", name: "Newly Named Act 2026", collection: "Act", status: "InForce", isInForce: true, year: 1991, nameHistory: [{ name: "Lately Renamed Act 1991", start: "1991-05-01T00:00:00" }, { name: "Newly Named Act 2026", start: "2026-12-30T00:00:00" }] },
   { id: "C2004Q00685", name: "Commonwealth of Australia Constitution Act", collection: "Constitution", status: "InForce", isInForce: true },
   { id: "C2004A99999", name: "Old Example Act 1990", collection: "Act", status: "Repealed", isInForce: false },
 ];
@@ -79,6 +80,8 @@ export class FakeRegister {
       // The live API answers these with 400 (seen on 1 January 2027).
       if (/startswith\(.*collection eq|isInForce eq/.test(address)) return new Response("Exception has been thrown by the target of an invocation.", { status: 400 });
       if (this.changes.noSuggestions && /contains\(/.test(address)) return new Response("oops", { status: 400 });
+      match = address.match(/year eq (\d{4})/);
+      if (match) return json({ value: TITLES.filter((title) => title.year === Number(match[1])) });
       match = address.match(/name eq '((?:[^']|'')+)'/);
       if (match) return json({ value: TITLES.filter((title) => title.name.toLowerCase() === match[1].replace(/''/g, "'").toLowerCase()) });
       match = address.match(/(startswith|contains)\(name,'((?:[^']|'')+)'\)/);
@@ -86,7 +89,7 @@ export class FakeRegister {
       return json({ value: TITLES.filter((title) => title.collection === "Act" && (match[1] === "contains" ? title.name.toLowerCase().includes(find) : title.name.toLowerCase().startsWith(find))) });
     }
     if (/\/versions\?/.test(address)) {
-      return json({ value: /'Trade Practices Act 1974'/i.test(address) ? [{ titleId: "C2004A00109", name: "Trade Practices Act 1974", start: "2010-12-18T00:00:00", end: "2011-01-01T00:00:00" }] : [] });
+      return json({ value: [] });
     }
     match = address.match(/\/versions\/Find\(titleId='([^']+)',(.+)\)$/);
     if (match) {
