@@ -14,37 +14,51 @@
     <nav aria-label="Main">
       <a href="index.html#check">Check</a>
       <a href="index.html#record">Record</a>
-      <a href="index.html#assistant">Assistant</a>
+      <a href="index.html#assistant">AI readers</a>
+      <a href="essay-helper/">Essay Helper</a>
       <a href="method.html" aria-current="page">Method</a>
     </nav>
   </header>
   <main class="method">
     <h1>Method</h1>
     <h2>Findings</h2>
-    <dl class="rows">
+    <dl>
       <div data-verdict="direct"><dt>Directly supported</dt><dd>The proposition follows the wording of the provision, in order. Nothing is added. No condition, exception, figure or “not” is omitted.</dd></div>
       <div data-verdict="inferred"><dt>Inferred</dt><dd>The citation exists and the provision is related, but the proposition is general or in other words. A person must check that the meaning is the same. Each difference is listed.</dd></div>
       <div data-verdict="no_basis"><dt>No basis found</dt><dd>The law or pinpoint does not exist, a quotation or figure is missing, “must” is cited where the law says “may”, or the provision concerns another matter.</dd></div>
       <div data-verdict="unverifiable"><dt>Cannot verify</dt><dd>The content of the source is not checked, such as a case, State law or an article, or the source did not open.</dd></div>
     </dl>
-    <p>Every proposition gets one of these four. With no proposition there is no finding: the site says whether a Commonwealth provision exists, or that only the form was checked. A person’s decision uses the same four and is recorded beside the finding.</p>
-    <h2>Scope</h2>
-    <dl class="rows">
-      <div><dt>Content</dt><dd>Commonwealth Acts, regulations and rules, and the Constitution only. Text from the Federal Register of Legislation. The authorised version is the PDF on the Register.</dd></div>
-      <div><dt>Form</dt><dd>Every kind of source in the <cite>Australian Guide to Legal Citation</cite> (4th ed, 2018). “Ibid” and “(n 5)” are followed to their source. Each change names its rule.</dd></div>
-      <div><dt>Form, basic only</dt><dd>Transcripts, practice notes and rulings, submissions, letters and private documents, film and broadcast, international courts other than the ICJ, and dictionaries. The pattern to compare with is shown.</dd></div>
-      <div><dt>Form only, content not checked</dt><dd>Cases, State, Territory and foreign law, Bills, treaties and all secondary sources. A right form does not show that the source exists, or that its author, title or page is right. Cases link to AustLII, which is not opened.</dd></div>
-      <div><dt>Missing details</dt><dd>Marked in braces, such as {publisher}. They are never filled in.</dd></div>
-      <div><dt>Italics</dt><dd>Checked only in text pasted with its italics, or in a Word file. The file is read in this browser.</dd></div>
-      <div><dt>Text</dt><dd>In an essay, a table or an AI answer, each citation is checked with the proposition it stands for. A section with no law beside it is read under the Act in its sentence or heading, or the only law in the text, and the result says so. In any other case it is listed as not checked. A sentence that only says where a rule is, such as “This is governed by s 6”, has no proposition to compare.</dd></div>
-      <div><dt>Untidy names</dt><dd>A name that is misspelt, shortened or without its year is matched only when it can be one Act and no other, and the result says so. Otherwise close names are listed, and none is checked until you choose it. Acts only, not regulations.</dd></div>
-      <div><dt>Wrong year</dt><dd>The citation is checked as typed. Acts of the same name in another year are checked beside it. The finding stays with the citation as typed.</dd></div>
-      <div><dt>Not assessed</dt><dd>Judicial interpretation, and definitions in other sections.</dd></div>
-      <div><dt>Privacy</dt><dd>The Register receives only the name of the law. Propositions stay in the browser unless the assistant is used. Checks are cleared when the tab closes. If “Keep checks on this computer” is ticked, propositions, provision text and the laws looked up stay in this browser until cleared.</dd></div>
+    <p>Every proposition gets one of these four. With no proposition there is no finding. A person’s decision uses the same four and is recorded beside the finding.</p>
+    <h2>What is checked</h2>
+    <dl>
+      <dt>Content</dt><dd>Commonwealth Acts, regulations and rules, and the Constitution, from the Federal Register of Legislation. The authorised version is the PDF on the Register.</dd>
+      <dt>Form</dt><dd>Every kind of source in the <cite>Australian Guide to Legal Citation</cite> (4th ed, 2018). Each change names its rule.</dd>
+      <dt>Form only</dt><dd>Cases, State, Territory and foreign law, Bills, treaties and secondary sources. A right form does not show that the source exists, or that its author, title or page is right. Cases link to AustLII, which is not opened.</dd>
+      <dt>Not assessed</dt><dd>Judicial interpretation, and definitions in other sections.</dd>
+      <dt>Privacy</dt><dd>The Register receives only the name of the law. Text and Word files are read in this browser. Checks are cleared when the tab closes, unless you choose to keep them on the Record page.</dd>
     </dl>
-    <h2>Test results: content</h2>
-    <p>These results are not an accuracy rate. The test is small, and an AI assistant wrote and labelled it. No lawyer has reviewed it.</p>
-    <p>192 propositions on 36 laws: 63 correct, 80 wrong, 43 overstated, 6 with a pinpoint that does not exist. Written in three sets. The rules were changed after each set.</p>
+    <details>
+      <summary>How hard cases are handled</summary>
+      <dl>
+        <dt>Basic form check</dt><dd>Transcripts, practice notes and rulings, submissions, letters and private documents, film and broadcast, international courts other than the ICJ, and dictionaries. The pattern to compare with is shown.</dd>
+        <dt>Missing details</dt><dd>Marked in braces, such as {publisher}. They are never filled in.</dd>
+        <dt>Italics</dt><dd>Checked only in text pasted with its italics, or in a Word file.</dd>
+        <dt>“Ibid” and “(n 5)”</dt><dd>Followed to their source.</dd>
+        <dt>A section with no law beside it</dt><dd>Read under the Act in its sentence or heading, or the only law in the text, and the result says so. Otherwise it is listed as not checked.</dd>
+        <dt>No proposition</dt><dd>A sentence that only says where a rule is, such as “This is governed by s 6”, has nothing to compare.</dd>
+        <dt>Untidy names</dt><dd>A name that is misspelt, shortened or without its year is matched only when it can be one law and no other, and the result says so. Otherwise close names are listed, and none is checked until you choose it.</dd>
+        <dt>Regulations</dt><dd>The site knows the names of 1,088 regulations and rules in force on 3 January 2027. Any other is looked up on the Register by the name as typed.</dd>
+        <dt>Wrong year</dt><dd>The citation is checked as typed. Acts of the same name in another year are checked beside it. The finding stays with the citation as typed.</dd>
+      </dl>
+    </details>
+    <h2>Called by other sites</h2>
+    <p><a href="essay-helper/">Essay Helper</a> is a second site with no law of its own. It asks before it sends a draft here, calls this site’s checker, and shows what passed between the two. No key is needed.</p>
+    <h2>Test results</h2>
+    <p>An AI assistant wrote or labelled these tests. No lawyer has reviewed them. The rules were corrected after each set, so first runs are given.</p>
+    <details>
+      <summary>Content: 192 propositions</summary>
+    <p>The test is small. This is not an accuracy rate.</p>
+    <p>192 propositions on 36 laws: 63 correct, 80 wrong, 43 overstated, 6 with a pinpoint that does not exist. </p>
     <table>
       <thead><tr><th scope="col">Set</th><th scope="col">Correct</th><th scope="col">Wrong or overstated</th><th scope="col">No such pinpoint</th><th scope="col">Wrong or overstated, called “directly supported” on first run</th></tr></thead>
       <tbody>
@@ -53,14 +67,16 @@
         <tr><th scope="row">Third, 60 on 14 laws</th><td>14</td><td>44</td><td>2</td><td>1 of 44</td></tr>
       </tbody>
     </table>
-    <dl class="rows">
-      <div><dt>New propositions</dt><dd>The third set’s first run is the only measure on propositions the rules had not seen: 1 error in 44, or 2%. With so few, the true rate could be as high as 12% (95% interval).</dd></div>
-      <div><dt>Today</dt><dd>0 of 123 wrong or overstated propositions are called “directly supported”. The rules were corrected on these same propositions, so this shows only that known errors have not returned.</dd></div>
-      <div><dt>Caution</dt><dd>42 of 63 correct propositions are called “inferred”, because they paraphrase.</dd></div>
-      <div><dt>Error found in use</dt><dd>Until 2 January 2027 the site reported some existing paragraphs as missing, among them <cite>Competition and Consumer Act 2010</cite> (Cth) sch 2 s 29(1)(g). No test had covered it. One has been added.</dd></div>
+    <dl>
+      <dt>New propositions</dt><dd>The third set’s first run is the only measure on propositions the rules had not seen: 1 error in 44, or 2%. With so few, the true rate could be as high as 12% (95% interval).</dd>
+      <dt>Today</dt><dd>0 of 123 wrong or overstated propositions are called “directly supported”. The rules were corrected on these same propositions, so this shows only that known errors have not returned.</dd>
+      <dt>Caution</dt><dd>42 of 63 correct propositions are called “inferred”, because they paraphrase.</dd>
+      <dt>Error found in use</dt><dd>Until 2 January 2027 the site reported some existing paragraphs as missing, among them <cite>Competition and Consumer Act 2010</cite> (Cth) sch 2 s 29(1)(g). No test had covered it. One has been added.</dd>
     </dl>
-    <h2>Test results: general propositions</h2>
-    <p>A right citation can carry a general proposition, such as “Organisations must tell the regulator about serious breaches”. Until 3 January 2027 the site called 42 of 48 of these “no basis found”. It now calls them “inferred” and asks the reader to confirm. The same propositions were also set against a provision of another Act, where “no basis found” is the right answer. Written by the same AI assistant. No lawyer has reviewed them.</p>
+    </details>
+    <details>
+      <summary>General propositions</summary>
+    <p>A right citation can carry a general proposition, such as “Organisations must tell the regulator about serious breaches”. Until 3 January 2027 the site called 42 of 48 of these “no basis found”. It now calls them “inferred” and asks the reader to confirm. The same propositions were also set against a provision of another Act, where “no basis found” is the right answer.</p>
     <table>
       <thead><tr><th scope="col">Set, in the order written</th><th scope="col">Right citation, not called “no basis found”, first run</th><th scope="col">Wrong Act, called “no basis found”, first run</th></tr></thead>
       <tbody>
@@ -70,15 +86,19 @@
       </tbody>
     </table>
     <p>The first set of 24 was used to write the rule. The word families were widened after the third. The limit is a wrong section of the right Act: of 46 exact propositions set against another section of the same Act, 37 are called “no basis found” and 9 “inferred”.</p>
-    <h2>Test results: propositions written by AI models</h2>
-    <p>Five AI sites answered 24 questions on Commonwealth law, and their 542 citations were checked here. This is the first test on propositions that others wrote. <a href="https://github.com/Miuxx81/citecheck-au/tree/main/evaluation">Report, answers and findings</a>.</p>
-    <dl class="rows">
-      <div><dt>First run</dt><dd>28 of 517 propositions with a real provision were called “no basis found”. 14 of those were right. The faults that caused this were corrected.</dd></div>
-      <div><dt>Today</dt><dd>14 are called “no basis found”, and each has a real error. Of 26 that the provision does not support, 12 are called “no basis found” and 14 “inferred”. None is called “directly supported”.</dd></div>
-      <div><dt>The answers</dt><dd>With web search on, 9 of 447 citations could not be found in the law. One site, told not to search, gave 15 of 94. An AI assistant read the provisions, and no lawyer has checked its reading.</dd></div>
+    </details>
+    <details>
+      <summary>Citations written by AI models: 542</summary>
+    <p>Five AI sites answered 24 questions on Commonwealth law, and their 542 citations were checked here. <a href="https://github.com/Miuxx81/citecheck-au/tree/main/evaluation">Report, answers and findings</a>.</p>
+    <dl>
+      <dt>First run</dt><dd>28 of 517 propositions with a real provision were called “no basis found”. 14 of those were right. The faults that caused this were corrected.</dd>
+      <dt>Today</dt><dd>14 are called “no basis found”, and each has a real error. Of 26 that the provision does not support, 12 are called “no basis found” and 14 “inferred”. None is called “directly supported”.</dd>
+      <dt>The answers</dt><dd>With web search on, 9 of 447 citations could not be found in the law. One site, told not to search, gave 15 of 94. An AI assistant read the provisions, and no lawyer has checked its reading.</dd>
     </dl>
-    <h2>Test results: form and names</h2>
-    <p>Written by the same AI assistant, with the answers set down before each first run. The rules were corrected after each run, so all of them pass today. No lawyer has reviewed them.</p>
+    </details>
+    <details>
+      <summary>Form and names</summary>
+    <p>The answers were set down before each first run.</p>
     <table>
       <thead><tr><th scope="col">Set</th><th scope="col">Right on first run</th></tr></thead>
       <tbody>
@@ -88,8 +108,10 @@
         <tr><th scope="row">Misspelt or shortened names of Acts, second</th><td>31 of 34</td></tr>
       </tbody>
     </table>
-    <h2>Test results: citations found in text</h2>
-    <p>Right means the law and the pinpoint are both right. The rules were corrected after each set, so all of them pass today.</p>
+    </details>
+    <details>
+      <summary>Citations found in text</summary>
+    <p>Right means the law and the pinpoint are both right.</p>
     <table>
       <thead><tr><th scope="col">Set, in the order written</th><th scope="col">Right on first run</th></tr></thead>
       <tbody>
@@ -99,11 +121,25 @@
         <tr><th scope="row">Lists, tables and AI answers, three sets</th><td>34 of 36, 34 of 36, 20 of 26</td></tr>
       </tbody>
     </table>
-    <dl class="rows">
-      <div><dt>New layouts</dt><dd>The set with 20 of 26 had layouts the site had not met. Expect more errors in an unusual layout, and compare the list with your text.</dd></div>
-      <div><dt>Wrong law</dt><dd>In about 120,000 generated citations, tidy and untidy, none was read as another law. They follow patterns the rules were written for.</dd></div>
-      <div><dt>Error found in testing</dt><dd>In the AI answers, 370 passages of plain text were first listed as sources. None is now.</dd></div>
+    <dl>
+      <dt>New layouts</dt><dd>The set with 20 of 26 had layouts the site had not met. Expect more errors in an unusual layout, and compare the list with your text.</dd>
+      <dt>Wrong law</dt><dd>In about 120,000 generated citations, tidy and untidy, none was read as another law. They follow patterns the rules were written for.</dd>
+      <dt>Error found in testing</dt><dd>In the AI answers, 370 passages of plain text were first listed as sources. None is now.</dd>
     </dl>
+    </details>
+    <details>
+      <summary>Ease of use: blind review by AI models</summary>
+      <p>Open-source AI models used two versions of the site without knowing which was which: the page as it was on 2 January 2027, and a redesign. The tasks, and the rule for calling one better, were set beforehand.</p>
+      <table>
+        <thead><tr><th scope="col">382 valid sessions</th><th scope="col">Before</th><th scope="col">Redesign</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Task completed</th><td>36 of 191</td><td>33 of 191</td></tr>
+          <tr><th scope="row">Easy to use, out of 5</th><td>2.42</td><td>2.39</td></tr>
+          <tr><th scope="row">Clear, out of 5</th><td>2.69</td><td>2.52</td></tr>
+        </tbody>
+      </table>
+      <p>The redesign was not better. Most sessions ran out of steps: small models find any page hard to operate, so these rates say little about people. The page was then made simpler, and that version has not been reviewed.</p>
+    </details>
   </main>
   <footer>
     <p>Not legal advice. Independent of the Register, AustLII and the publishers of AGLC. <a href="https://github.com/Miuxx81/citecheck-au" rel="noopener">Source code</a>, Apache 2.0.</p>

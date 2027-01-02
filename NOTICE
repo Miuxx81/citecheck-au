@@ -5,6 +5,6 @@ This site includes:
 - runtime/, site.js and scripts/serve_site.mjs, from or based on
   https://github.com/cognizant-ai-labs/agentic-web (Apache 2.0). runtime/ is unchanged;
   runtime/README.md lists how it differs from nsdeploy's.
-- Inter and Source Serif 4 (licences in fonts/).
+- Source Serif 4 (licence in fonts/).
 - Test fixtures of Commonwealth legislation, © Commonwealth of Australia, from the Federal
   Register of Legislation, CC BY 4.0. See tests/fixtures/README.md.

@@ -1,58 +1,49 @@
-// Times checks in Chrome on the live Register, from pressing Check to seeing the finding.
-// Give it several addresses to compare versions of the site, with the same steps on each.
-//   node scripts/speed_live.mjs old=http://127.0.0.1:8095/ new=http://127.0.0.1:8096/
+// Times checks in Chrome on the live Register, from the press to the last finding. Give it several
+// addresses to compare versions of the site, with the same steps on each, turn about.
+//   node scripts/speed_live.mjs before=http://127.0.0.1:8095/ now=http://127.0.0.1:8096/
 import { chromium } from "playwright-core";
 
 const sites = process.argv.slice(2).map((pair) => [pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)]);
-const ROUNDS = 3;
-const ACTS = [["Privacy Act 1988 (Cth) s 26WK(2)", "Privacy Act 1988 (Cth) s 13G(1B)"], ["Corporations Act 2001 (Cth) s 180(1)", "Corporations Act 2001 (Cth) s 181(1)"]];
-const CLAIM = "A director must exercise their powers with care and diligence.";
+const ROUNDS = Number(process.env.ROUNDS) || 5;
+// Real footnotes on laws that the sample does not use.
+const ESSAY = "A director must exercise their powers with care and diligence.[1] An employer must not dismiss an employee because of age.[2] A person must not reproduce a work without licence.[3]\n\n[1] Corporations Act 2001 (Cth) s 180(1).\n[2] Fair Work Act 2009 (Cth) s 351(1).\n[3] Copyright Act 1968 (Cth) s 36(1).";
 const browser = await chromium.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", args: ["--no-sandbox"] });
 
-/** Press Check and wait for a finding that was not there before. */
-const press = (page) => page.evaluate(() => new Promise((done) => {
-  const shown = () => document.querySelector("#result")?.textContent || "";
-  const before = shown();
+/** Press, and wait until the check is over. Measured in the page, so the test's own delay does not count. */
+const press = (page, selector) => page.evaluate((selector) => new Promise((done) => {
   const began = performance.now();
-  const look = () => (document.querySelector("#result h2") && shown() !== before && !document.querySelector("#check-button").disabled ? done(performance.now() - began) : setTimeout(look, 2));
-  document.querySelector("#check-button").click();
+  let first = 0;
+  let started = false;
+  const look = () => {
+    const busy = document.querySelector("#check-button").disabled;
+    started ||= busy;
+    if (!first && document.querySelector("#result .row")) first = performance.now() - began;
+    if (started && !busy && first) done([first, performance.now() - began]); else setTimeout(look, 2);
+  };
+  document.querySelector(selector).click();
   look();
-}));
-const open = async (context, address) => { const page = await context.newPage(); await page.goto(address); await page.waitForSelector("#samples button", { state: "attached" }); const one = page.locator('[name="mode"][value="one"]'); if (await one.count()) await one.check(); if (await page.locator("#keep").count()) await page.check("#keep"); await page.waitForTimeout(1500); return page; };
-const fill = async (page, citation) => { await page.fill("#claim", CLAIM); await page.fill("#citation", citation); };
-
+}), selector);
+const STEPS = {
+  "Sample essay, after three seconds on the page": async (page) => { await page.mouse.move(300, 300); await page.mouse.move(420, 380); await page.waitForTimeout(3000); return press(page, "[data-sample-essay]"); },
+  "Sample essay, pressed at once": (page) => press(page, "[data-sample-essay]"),
+  "Own text, pressed two seconds after pasting": async (page) => { await page.fill("#list", ESSAY); await page.waitForTimeout(2000); return press(page, "#check-button"); },
+  "Own text, pressed at once": async (page) => { await page.fill("#list", ESSAY); return press(page, "#check-button"); },
+};
 const times = {};
-const keep = (site, step, ms) => ((times[step] ||= {})[site] ||= []).push(ms);
-for (let round = 0; round < ROUNDS; round += 1) {
-  for (const [first, second] of ACTS) {
-    for (const [site, address] of sites) {
-      const law = first.split(" (")[0];
-      const pasted = await browser.newContext();
-      let page = await open(pasted, address);
-      await fill(page, first);
-      keep(site, `${law}: pasted and pressed at once`, await press(page));
-      await fill(page, second);
-      keep(site, `${law}: another section`, await press(page));
-      await page.close();
-      page = await open(pasted, address);
-      await fill(page, first);
-      keep(site, `${law}: next visit`, await press(page));
-      await pasted.close();
-      const typed = await browser.newContext();
-      page = await open(typed, address);
-      await page.fill("#citation", "");
-      await page.locator("#citation").pressSequentially(first, { delay: 90 });
-      await page.locator("#claim").pressSequentially(CLAIM, { delay: 90 });
-      keep(site, `${law}: typed in`, await press(page));
-      await typed.close();
-    }
-  }
+for (let round = 0; round < ROUNDS; round += 1) for (const [step, run] of Object.entries(STEPS)) for (const [site, address] of sites) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  if (process.env.STAND_IN) await (await import(process.env.STAND_IN)).default(context);
+  const page = await context.newPage();
+  await page.goto(address, { waitUntil: "load" });
+  await page.waitForSelector("nav [aria-current]", { state: "attached" });
+  const result = await run(page).catch((error) => { console.log(`${site}, ${step}: ${error.message.split("\n")[0]}`); return null; });
+  if (result) ((times[step] ||= {})[site] ||= []).push(result);
+  await context.close();
 }
 const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
-console.log(`Middle of ${ROUNDS} runs, in milliseconds.`);
+console.log(`Middle of ${ROUNDS} runs, in milliseconds: first result, all results.`);
 for (const [step, by] of Object.entries(times)) {
-  const result = sites.map(([site]) => [site, middle(by[site])]);
-  const ratio = result.length > 1 ? `  ${(result[0][1] / result[1][1]).toFixed(1)} times as fast` : "";
-  console.log(`${step.padEnd(56)}${result.map(([site, ms]) => `${site} ${Math.round(ms)}`.padEnd(14)).join("")}${ratio}   ${JSON.stringify(Object.fromEntries(Object.entries(by).map(([site, list]) => [site, list.map(Math.round)])))}`);
+  const ends = sites.map(([site]) => [site, middle(by[site].map(([first]) => first)), middle(by[site].map(([, all]) => all))]);
+  console.log(`${step}: ${ends.map(([site, first, all]) => `${site} ${Math.round(first)}, ${Math.round(all)}`).join("; ")}${ends.length > 1 ? `; ${(ends[0][2] / ends.at(-1)[2]).toFixed(1)} times as fast` : ""}   ${JSON.stringify(Object.fromEntries(Object.entries(by).map(([site, list]) => [site, list.map(([, all]) => Math.round(all))])))}`);
 }
 await browser.close();

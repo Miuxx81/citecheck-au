@@ -6,6 +6,7 @@ import { ActNames, NameSearch } from "./search.js";
 export const API = "https://api.prod.legislation.gov.au/v1";
 export const SITE = "https://www.legislation.gov.au";
 const CONSTITUTION = "C2004Q00685";
+const NEWEST = 20;
 const SELECT = "id,name,collection,status,isInForce,nameHistory";
 
 /** The Register did not answer, or answered in a way this page cannot read. */
@@ -100,15 +101,17 @@ export class Register {
   }
 
   /**
-   * Ask the Register for a name, then for one that a law used to have. Its search of old names can
-   * take half a minute, so for an Act ask for the names of all the Acts of that year instead.
+   * Ask the Register for a name, and for one that a law used to have. Its search of old names can
+   * take half a minute, so for an Act ask for the names of all the Acts of that year instead. That
+   * takes a second, so both are asked for at once.
    */
   async search(name) {
     const titles = async (filter, top) => (await this.get(query("titles", { filter, select: SELECT, top })))?.value || [];
-    const [best] = (await titles(`name eq ${quote(name)}`, 5)).sort((a, b) => rank(a) - rank(b));
+    const year = /\bAct\b/.test(name) && name.match(/\b(?:19|20)\d\d$/)?.[0];
+    const [found, ofYear] = await Promise.all([titles(`name eq ${quote(name)}`, 5), year ? titles(`collection eq 'Act' and year eq ${year}`, 500) : []]);
+    const [best] = found.sort((a, b) => rank(a) - rank(b));
     if (best) return best;
-    const year = name.match(/\b(?:19|20)\d\d$/)?.[0];
-    if (/\bAct\b/.test(name)) return year && (await titles(`collection eq 'Act' and year eq ${year}`, 500)).find((title) => title.nameHistory?.some((past) => same(past.name, name)));
+    if (/\bAct\b/.test(name)) return ofYear.find((title) => title.nameHistory?.some((past) => same(past.name, name)));
     const old = await this.get(query("versions", { filter: `name eq ${quote(name)}`, orderby: "start desc", select: "titleId", top: 1 }));
     return old?.value?.length ? this.get(`${API}/titles('${old.value[0].titleId}')`) : null;
   }
@@ -124,8 +127,23 @@ export class Register {
 
   async similar(name) { return (await this.suggest(name, 4)).map((one) => one.name); }
 
+  /** The files of a law: of one compilation, or of the newest ones. */
+  async files(titleId, registerId) {
+    const list = await this.get(query("documents", {
+      filter: `titleId eq ${quote(titleId)}${registerId ? ` and registerId eq ${quote(registerId)}` : ""} and format eq 'Epub' and type eq 'Primary'`,
+      orderby: "start desc,volumeNumber asc,rectificationVersionNumber desc",
+      select: "titleId,registerId,start,retrospectiveStart,rectificationVersionNumber,uniqueTypeNumber,volumeNumber,sizeInBytes",
+      ...(!registerId && { top: NEWEST }),
+    }));
+    return list?.value || [];
+  }
+
+  /** Asked for beside the version, which says which of them is in force. That saves waiting twice. */
+  newest(titleId) { return this.remember(`files:${titleId}`, () => this.files(titleId)); }
+
   /** The compilation in force on a date, or the latest published. */
   findVersion(titleId, asAt) {
+    if (!asAt) this.newest(titleId).catch(() => {});
     return this.remember(`version:${titleId}:${asAt || ""}`, async () => {
       const find = (point) => this.get(`${API}/versions/Find(titleId='${titleId}',${point})`);
       let version = await find(asAt ? `asAt=${asAt}` : "asAtSpecification='Latest'");
@@ -138,12 +156,11 @@ export class Register {
   /** Download and parse a compilation. */
   readAct(titleId, { registerId }) {
     return this.remember(`act:${registerId}`, async () => {
-      const list = await this.get(query("documents", {
-        filter: `titleId eq ${quote(titleId)} and registerId eq ${quote(registerId)} and format eq 'Epub' and type eq 'Primary'`,
-        orderby: "volumeNumber asc,rectificationVersionNumber desc",
-        select: "titleId,start,retrospectiveStart,rectificationVersionNumber,uniqueTypeNumber,volumeNumber,sizeInBytes",
-      }));
-      const volumes = (list?.value || []).filter((item, i, all) => all.findIndex((other) => other.volumeNumber === item.volumeNumber) === i);
+      const ahead = await this.memory.get(`files:${titleId}`)?.catch(() => []) || [];
+      // A list that ends in the middle of this compilation may lack a volume.
+      const cut = ahead.length >= NEWEST && ahead.at(-1).registerId === registerId;
+      const own = cut ? [] : ahead.filter((item) => item.registerId === registerId);
+      const volumes = (own.length ? own : await this.files(titleId, registerId)).filter((item, i, all) => all.findIndex((other) => other.volumeNumber === item.volumeNumber) === i);
       if (!volumes.length) return null;
       const read = await Promise.all(volumes.map(async (item) => {
         // The whole key, so the address never drifts to another version.

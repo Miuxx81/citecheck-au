@@ -2,8 +2,9 @@
 
 **AI writes the draft. The register decides what stands.**
 
-Paste a whole essay. CiteCheck AU finds each citation in it, checks it, and puts the ones that need
-work first. Open https://miuxx81.github.io/citecheck-au/ and press "See it on a sample essay".
+Paste a whole essay. CiteCheck AU finds each citation in it, checks it, and puts the worst first.
+Open https://miuxx81.github.io/citecheck-au/ and press "Sample essay": nine citations, of which 4 have
+no basis, 1 is inferred, 3 cannot be verified and 1 is directly supported.
 
 There are two checks, kept apart:
 
@@ -88,6 +89,15 @@ a real error. Of 26 that the provision does not support, 12 are called "no basis
 The answers themselves: with web search on, 9 of 447 citations could not be found in the law. One site, told not to
 search, gave 15 of 94. The report, every answer and every finding are in `evaluation/`.
 
+### Ease of use
+
+Four small open-source AI models used two versions of the site, 2 and 3 January 2027, in real Chrome,
+without knowing that there were two. Tasks, scores and the rule for calling one better were set
+beforehand. Of 384 sessions 382 were valid. The later version was not better: 33 of 191 tasks completed
+against 36 of 191, ease 2.39 against 2.42 and clarity 2.52 against 2.69, out of 5. None of the
+differences is beyond chance. 327 sessions ran out of steps, so the rates say little about people. The page was then made simpler.
+That version has not been reviewed, and no person has been timed on it.
+
 ### Citations found in text
 
 Right means the law and the pinpoint are both right, on the first run of each set. The rules were
@@ -110,8 +120,11 @@ corrected after each, so all of them pass today. The sets are in `tests/`.
 
 ## Privacy
 
-Checks are cleared when the tab closes. Ticking "Keep checks on this computer" stores the
-propositions, the provision text and the laws looked up in the browser until they are cleared.
+The checker sends the Register the law's name and identifiers, never the proposition. Checks and
+decisions are cleared when the tab closes. Ticking "Keep checks on this computer", on the Record page,
+stores them in the browser until they are cleared, with the provision text and the laws looked up. If
+a visitor uses the AI readers, their messages and the checks they read go to the AI provider they
+chose, and their key is stored in this browser.
 
 ## Calls from other sites
 
@@ -139,7 +152,7 @@ npm start        # http://localhost:8080
 npm test         # no network needed
 npm run live     # eleven checks against the live Register
 npm run evaluate # every labelled claim, on the live Register
-npm run names    # refresh the list of Acts' names
+npm run names    # refresh the list of names
 node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 ```
 
@@ -147,12 +160,12 @@ node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 
 | Path | Holds |
 | --- | --- |
-| `index.html`, `styles.css`, `js/app.js` | The page. Each result is set out like a page of a brief: proposition, footnote, exhibit, notes in the margin, signature |
+| `index.html`, `styles.css`, `js/app.js`, `js/view.js` | The page, and how a result looks: a line under its finding, and the evidence when it is opened |
 | `js/classify.js`, `js/citation.js` | What kind of source a citation is, and its parts |
 | `js/aglc.js`, `js/forms.js`, `data/aglc.js` | AGLC4 form: the rules, and the tables of report series, courts, journals, newspapers and treaty series |
 | `js/extract.js` | Citations in running text, and the proposition each one stands for |
 | `js/footnotes.js`, `js/docx.js` | Essays, footnotes, tables and AI answers: "ibid" and "(n 5)" followed to their source, and text read from a Word file |
-| `js/triage.js`, `js/list.js`, `js/report.js` | One way through for every text: each citation checked and put in a group by what to do about it, the bar that counts and filters, and the report to save |
+| `js/triage.js`, `js/report.js` | One way through for every text: each citation checked and put under its finding, and the report to save |
 | `js/sample.js` | The sample essay, with nine footnotes |
 | `js/search.js`, `js/suggest.js` | Fuzzy search for an Act by a misspelt, shortened or partial name. A name is matched only when it can be one Act and no other. The rest are suggestions |
 | `js/frl.js`, `js/epub.js`, `js/statute.js` | The Register's API, its EPUB files, and sections with positions |
@@ -163,7 +176,7 @@ node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 | `citecheck_au.hocon`, `agent-manifest.json` | The agent network. `citecheck_au.network.json`, `agent-mcp.json`, `.well-known/` and two files in `bridge/` are generated from them |
 | `essay-helper/`, `scripts/export_helper.mjs` | A second agent site that calls this one, and the script that writes it out on its own |
 | `runtime/` | The contest's browser runtime, unchanged |
-| `data/titles.js` | Names of Acts in force, and names that Acts used to have, with their identifiers, from the Register. Its own search for a name takes from one second to half a minute |
+| `data/titles.js` | Names of Acts in force, names that Acts used to have, and 1,088 regulations and rules in force, with their identifiers, from the Register. Its own search for a name takes from one second to half a minute |
 | `evaluation/`, `scripts/evaluate_answers.mjs` | The report on AI answers, with the raw answers and the findings |
 | `tests/evaluation/` | The labelled claims, and the test that breaks real sentences |
 | `scripts/smoke.mjs`, `.github/workflows/watch.yml` | Opens the published site six times a day, builds it again when it is at fault, and reports when that does not help |
@@ -196,12 +209,6 @@ network's address is the site's folder followed by `citecheck_au`.
 `add_check` and `add_reading` run without asking first. They change only this page's desk, and
 the visitor can remove a check.
 
-## Privacy
-
-The checker sends the Register the law's name and identifiers, never the claim. Checks and
-decisions stay in the browser. If a visitor uses the assistant, their messages and the checks
-it reads go to the AI provider they chose, and their key is stored in this browser.
-
 ## Limits
 
 - Content is checked for Commonwealth legislation only. Cases are linked to AustLII. The site
@@ -213,7 +220,8 @@ it reads go to the AI provider they chose, and their key is stored in this brows
   marked, such as {publisher}, and never filled in.
 - Plain text has no italics, so missing italics are found only in text pasted with them or in a
   Word file.
-- Names are matched and suggested for Acts, not for regulations.
+- The list of regulations leaves out 129 instruments whose names only mention regulations, such as
+  exemptions. They are looked up by the name as typed.
 - In a layout it has not met, a citation can be missed or given the wrong proposition. The first
   runs are in the table below "Citations found in text". Compare the list with your text.
 - It does not follow definitions or cross-references by itself.

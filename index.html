@@ -6,23 +6,23 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>CiteCheck AU</title>
   <meta name="description" content="Checks the AGLC4 form of any citation, and the content of Commonwealth legislation against the Federal Register of Legislation.">
-  <meta name="theme-color" content="#FAF6EE">
+  <meta name="theme-color" content="#FFFFFF">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="agent-manifest" href="agent-manifest.json">
   <link rel="preload" href="fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="js/app.js"></script>
   <script type="module" src="site.js"></script>
 </head>
 <body>
-  <a class="skip" href="#citation">Skip to the form</a>
+  <a class="skip" href="#check-form">Skip to the form</a>
   <header>
     <a class="mark" href="#check" translate="no">CiteCheck AU</a>
     <nav aria-label="Main">
       <a href="#check" data-view="check">Check</a>
       <a href="#record" data-view="record">Record <span id="nav-count"></span></a>
-      <a href="#assistant" data-view="assistant">Assistant</a>
+      <a href="#assistant" data-view="assistant">AI readers</a>
+      <a href="essay-helper/">Essay Helper</a>
       <a href="method.html">Method</a>
     </nav>
   </header>
@@ -31,77 +31,58 @@
     <section id="check" aria-labelledby="check-title">
       <h1 id="check-title">CiteCheck AU</h1>
       <p class="lead">AI writes the draft. The register decides what stands.</p>
-      <dl class="scope">
-        <div><dt>Form</dt><dd>Every kind of source in AGLC4.</dd></div>
-        <div><dt>Content</dt><dd>Commonwealth legislation only, against the official text. Cases, State and Territory law and secondary sources are not opened.</dd></div>
-      </dl>
-      <p class="line-up needs"><span class="hint">No account or AI key needed.</span> <button type="button" class="plain" data-sample-essay>See it on a sample essay</button></p>
-      <div class="desk">
-        <form id="check-form" class="sheet" novalidate>
-          <div class="line-up" role="radiogroup" aria-label="What to check">
-            <label><input type="radio" name="mode" value="list" checked> Essay, footnotes or AI answer</label>
-            <label><input type="radio" name="mode" value="one"> One citation</label>
-          </div>
-          <div id="one-fields" hidden>
-            <label for="claim">Proposition</label>
-            <textarea id="claim" name="proposition" class="law" rows="3" maxlength="1500" autocomplete="off" placeholder="The statement the citation supports. Leave blank to check only the citation."></textarea>
-            <label for="citation">Citation</label>
-            <input id="citation" name="citation" class="law" type="text" maxlength="400" autocomplete="off" spellcheck="false" placeholder="Privacy Act 1988 (Cth) s 26WK(2)" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list">
-            <ul id="suggestions" role="listbox" aria-label="Commonwealth Acts with a similar name" hidden></ul>
-          </div>
-          <div id="list-fields">
-            <label for="list">Text or footnotes</label>
-            <textarea id="list" name="footnotes" class="law" rows="9" maxlength="90000" autocomplete="off" spellcheck="false" placeholder="Paste an essay, a list of footnotes, a table or an AI answer." aria-describedby="list-hint"></textarea>
-            <p id="list-hint" class="hint">Each citation is found in the text and checked with the sentence it supports. “Ibid” and “(n 5)” are followed to their source.</p>
-          </div>
-          <div class="line-up foot">
-            <div>
-              <label>Law as at <input id="as-at" name="as-at" type="date" min="1901-01-01" aria-describedby="as-at-hint"></label>
-              <p id="as-at-hint" class="hint">Leave blank for today’s law.</p>
-            </div>
-            <button id="check-button" class="primary" type="submit">Check</button>
-          </div>
-          <p id="check-status" role="status"></p>
-          <p id="word" class="line-up"><label class="file">Open a Word file <input id="word-file" type="file" accept=".docx"></label> <span class="hint">Reads its text and footnotes in this browser. The file is not sent anywhere.</span></p>
-          <p id="one-samples" class="line-up hint" hidden>Try an example: <span id="samples" class="line-up"></span></p>
-        </form>
-        <!-- Real results, kept in the page so that they show at once. tests/wording.test.mjs checks them against the checker. -->
-        <article id="example" aria-labelledby="example-title">
-          <h2 id="example-title">Sample essay</h2>
-          <p>Nine footnotes, with mistakes that AI drafts make. Three of them:</p>
-          <ol>
-            <li data-verdict="no_basis"><p class="law">An entity must notify the Commissioner of an eligible data breach within 72 hours.</p><p><i>Privacy Act 1988</i> (Cth) s 26WK(2)</p><p class="found">The Act says “as soon as practicable after the entity becomes so aware”.</p></li>
-            <li data-verdict="no_basis"><p class="law">A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.</p><p><i>Competition and Consumer Act 2010</i> (Cth) s 18</p><p class="found">Section 18 is about meetings. The words are in sch 2 s 18(1).</p></li>
-            <li data-verdict="no_basis"><p class="law">A separate Act protects the records of employees.</p><p><i>Privacy Protection Act 1997</i> (Cth) s 12</p><p class="found">No Act of this name is on the Register.</p></li>
-          </ol>
-          <button type="button" class="primary" data-sample-essay>Check the sample essay</button>
-        </article>
-      </div>
-      <p id="storage" class="line-up"><strong id="saved"></strong> <label><input id="keep" type="checkbox"> Keep checks on this computer</label> <button id="clear-desk" class="plain" type="button">Clear</button></p>
+      <p class="scope">Commonwealth legislation is checked against its official text. Cases, State and Territory law and secondary sources are checked for AGLC4 form only.</p>
+      <form id="check-form" novalidate>
+        <div class="line-up" role="radiogroup" aria-label="What to check">
+          <label><input type="radio" name="mode" value="list" id="mode-list" checked> Essay or footnotes</label>
+          <label><input type="radio" name="mode" value="one" id="mode-one"> One citation</label>
+        </div>
+        <div id="list-fields">
+          <textarea id="list" name="footnotes" class="law" rows="8" maxlength="90000" autocomplete="off" spellcheck="false" placeholder="Paste an essay, footnotes or an AI answer. Every citation in it is checked." aria-label="Text or footnotes"></textarea>
+        </div>
+        <div id="one-fields" hidden>
+          <label for="citation">Citation</label>
+          <input id="citation" name="citation" class="law" type="text" maxlength="400" autocomplete="off" spellcheck="false" placeholder="Privacy Act 1988 (Cth) s 26WK(2)" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list">
+          <ul id="suggestions" role="listbox" aria-label="Commonwealth laws with a similar name" hidden></ul>
+          <label for="claim">Proposition</label>
+          <textarea id="claim" name="proposition" class="law" rows="3" maxlength="1500" autocomplete="off" placeholder="What the citation is for. Leave blank to check only the citation."></textarea>
+        </div>
+        <div class="line-up foot">
+          <button id="check-button" class="primary" type="submit">Check</button>
+          <button type="button" data-sample-essay>Sample essay</button>
+          <label class="file">Word file <input id="word-file" type="file" accept=".docx"></label>
+          <details>
+            <summary>Law on another date</summary>
+            <input id="as-at" name="as-at" type="date" min="1901-01-01" aria-label="Law as at">
+          </details>
+        </div>
+        <p id="check-status" role="status"></p>
+        <p class="hint">No account or key needed. Your text stays in this browser. The Register receives only the names of laws.</p>
+      </form>
+      <!-- A real result, kept in the page so that it shows at once. tests/wording.test.mjs checks it against the checker. -->
+      <article id="example" class="group" data-verdict="no_basis" aria-label="A result from the sample essay">
+        <div class="side"><h2>No basis found</h2><span class="hint">From the sample essay</span></div>
+        <p class="law">An entity must notify the Commissioner of an eligible data breach within 72 hours.</p>
+        <p class="cited"><i>Privacy Act 1988</i> (Cth) s 26WK(2).</p>
+        <p class="why">The Act says “as soon as practicable after the entity becomes so aware”.</p>
+      </article>
       <div id="result" aria-label="Result" role="region" tabindex="-1" hidden></div>
     </section>
 
     <section id="record" aria-labelledby="record-title" hidden>
       <h1 id="record-title">Record</h1>
       <p id="desk-summary" class="lead"></p>
-      <div id="desk-tools" class="line-up">
-        <select id="desk-filter" aria-label="Show">
-          <option value="all">All</option>
-          <option value="waiting">Unsigned</option>
-          <option value="decided">Signed</option>
-        </select>
-        <button id="export-report" type="button">Save report</button>
-        <button id="export-csv" type="button">Export CSV</button>
-      </div>
+      <p class="line-up" id="desk-tools"><button id="export-report" type="button">Save report</button> <button id="export-csv" type="button" class="plain">Export CSV</button> <button id="clear-desk" class="plain" type="button">Clear</button></p>
+      <p><label><input id="keep" type="checkbox"> Keep checks on this computer.</label> <span class="hint">Otherwise they are cleared when this tab closes.</span></p>
       <div id="desk-list"></div>
     </section>
 
     <section id="assistant" aria-labelledby="assistant-heading" hidden>
       <h1 id="assistant-heading">AI readers</h1>
-      <p class="lead">Three AI readers: one runs checks, one reads the provision, one looks for exceptions. Their readings are advisory. They cannot alter a finding or sign the record.</p>
-      <p class="hint">Uses your own AI key; messages go to that provider. The key stays in this browser until you remove it, so do not add one on a shared computer.</p>
+      <p class="lead">One runs checks, one reads the provision, one looks for exceptions. They advise. They cannot change a finding or sign.</p>
+      <p class="hint">Uses your own AI key. Messages go to that provider. The key stays in this browser until you remove it, so do not add one on a shared computer.</p>
       <p id="assistant-status" class="hint" role="status">Connecting…</p>
-      <div id="agent-app" class="sheet">
+      <div id="agent-app">
         <div data-ns-slot="header"></div>
         <div class="assistant-panels">
           <div data-ns-slot="chat"></div>
@@ -113,7 +94,7 @@
   </main>
 
   <footer>
-    <p>Form: AGLC4. Content: Commonwealth Acts, regulations and the Constitution only. Compares wording; does not reason about law. Not legal advice. Legislation: <a href="https://www.legislation.gov.au/" rel="noopener">Federal Register of Legislation</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, reformatted.</p>
+    <p>Compares wording. Does not reason about law. Not legal advice. Legislation: <a href="https://www.legislation.gov.au/" rel="noopener">Federal Register of Legislation</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>, reformatted. Independent of the Register.</p>
   </footer>
 </body>
 </html>

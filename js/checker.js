@@ -235,5 +235,5 @@ function explainMissing({ status, pin, label, provision, subsections, hasSchedul
   if (status === "no_subprovision") return `${wordFor(provision)} ${provision.number} exists. ${pin.to?.subs?.length ? `Part of ${label}` : label} does not. ${subsections.length ? `It has ${subsections.map((sub) => (sub.includes(".") ? sub : `(${sub})`)).join(", ")}.` : "It has no numbered subsections."}`;
   if (!hasSchedule) return `No schedule ${pin.within.sch || pin.number} with numbered provisions in this law.`;
   const hint = inSchedules.length ? ` Schedule ${inSchedules.join(" and ")} has a provision with that number.` : nearby.length ? ` Nearest: ${nearby.slice(0, 8).join(", ")}.` : last ? ` Sections run from ${first} to ${last}.` : "";
-  return `No ${label} in this law.${hint}${asAt ? "" : " If repealed, set “Law as at” to an earlier date."}`;
+  return `No ${label} in this law.${hint}${asAt ? "" : " If repealed, use “Law on another date”."}`;
 }
