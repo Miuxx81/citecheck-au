@@ -30,25 +30,26 @@
   <main>
     <section id="check" aria-labelledby="check-title">
       <h1 id="check-title">CiteCheck AU</h1>
-      <dl class="lead scope">
+      <p class="lead">AI writes the draft. The register decides what stands.</p>
+      <dl class="scope">
         <div><dt>Form</dt><dd>Every kind of source in AGLC4.</dd></div>
         <div><dt>Content</dt><dd>Commonwealth legislation only, against the official text. Cases, State and Territory law and secondary sources are not opened.</dd></div>
       </dl>
-      <p class="hint">No account or AI key needed.</p>
+      <p class="line-up needs"><span class="hint">No account or AI key needed.</span> <button type="button" class="plain" data-sample-essay>See it on a sample essay</button></p>
       <div class="desk">
         <form id="check-form" class="sheet" novalidate>
           <div class="line-up" role="radiogroup" aria-label="What to check">
-            <label><input type="radio" name="mode" value="one" checked> One citation</label>
-            <label><input type="radio" name="mode" value="list"> Essay, footnotes or AI answer</label>
+            <label><input type="radio" name="mode" value="list" checked> Essay, footnotes or AI answer</label>
+            <label><input type="radio" name="mode" value="one"> One citation</label>
           </div>
-          <div id="one-fields">
+          <div id="one-fields" hidden>
             <label for="claim">Proposition</label>
             <textarea id="claim" name="proposition" class="law" rows="3" maxlength="1500" autocomplete="off" placeholder="The statement the citation supports. Leave blank to check only the citation."></textarea>
             <label for="citation">Citation</label>
             <input id="citation" name="citation" class="law" type="text" maxlength="400" autocomplete="off" spellcheck="false" placeholder="Privacy Act 1988 (Cth) s 26WK(2)" role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list">
             <ul id="suggestions" role="listbox" aria-label="Commonwealth Acts with a similar name" hidden></ul>
           </div>
-          <div id="list-fields" hidden>
+          <div id="list-fields">
             <label for="list">Text or footnotes</label>
             <textarea id="list" name="footnotes" class="law" rows="9" maxlength="90000" autocomplete="off" spellcheck="false" placeholder="Paste an essay, a list of footnotes, a table or an AI answer." aria-describedby="list-hint"></textarea>
             <p id="list-hint" class="hint">Each citation is found in the text and checked with the sentence it supports. “Ibid” and “(n 5)” are followed to their source.</p>
@@ -61,17 +62,19 @@
             <button id="check-button" class="primary" type="submit">Check</button>
           </div>
           <p id="check-status" role="status"></p>
-          <p id="word" class="line-up" hidden><label class="file">Open a Word file <input id="word-file" type="file" accept=".docx"></label> <span class="hint">Reads its text and footnotes in this browser. The file is not sent anywhere.</span></p>
-          <p class="line-up hint">Try an example: <span id="samples" class="line-up"></span></p>
+          <p id="word" class="line-up"><label class="file">Open a Word file <input id="word-file" type="file" accept=".docx"></label> <span class="hint">Reads its text and footnotes in this browser. The file is not sent anywhere.</span></p>
+          <p id="one-samples" class="line-up hint" hidden>Try an example: <span id="samples" class="line-up"></span></p>
         </form>
-        <!-- A real result, kept in the page so that it shows at once. tests/wording.test.mjs checks it against the checker. -->
-        <article id="example" data-verdict="no_basis" aria-labelledby="example-title">
-          <header class="line-up"><h2 id="example-title">Example check</h2> <span class="capsule">No basis found</span></header>
-          <p class="law">A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.</p>
-          <p class="law cited"><i>Competition and Consumer Act 2010</i> (Cth) s 18</p>
-          <p>Section 18 concerns meetings of the Commission. The words are in sch 2 s 18(1):</p>
-          <blockquote class="law">A person must not, in trade or commerce, engage in conduct that is misleading or deceptive or is likely to mislead or deceive.</blockquote>
-          <p class="hint">Federal Register of Legislation, text in force from 1 January 2027</p>
+        <!-- Real results, kept in the page so that they show at once. tests/wording.test.mjs checks them against the checker. -->
+        <article id="example" aria-labelledby="example-title">
+          <h2 id="example-title">Sample essay</h2>
+          <p>Nine footnotes, with mistakes that AI drafts make. Three of them:</p>
+          <ol>
+            <li data-verdict="no_basis"><p class="law">An entity must notify the Commissioner of an eligible data breach within 72 hours.</p><p><i>Privacy Act 1988</i> (Cth) s 26WK(2)</p><p class="found">The Act says “as soon as practicable after the entity becomes so aware”.</p></li>
+            <li data-verdict="no_basis"><p class="law">A person must not, in trade or commerce, engage in conduct that is misleading or deceptive.</p><p><i>Competition and Consumer Act 2010</i> (Cth) s 18</p><p class="found">Section 18 is about meetings. The words are in sch 2 s 18(1).</p></li>
+            <li data-verdict="no_basis"><p class="law">A separate Act protects the records of employees.</p><p><i>Privacy Protection Act 1997</i> (Cth) s 12</p><p class="found">There is no such Act.</p></li>
+          </ol>
+          <button type="button" class="primary" data-sample-essay>Check the sample essay</button>
         </article>
       </div>
       <p id="storage" class="line-up"><strong id="saved"></strong> <label><input id="keep" type="checkbox"> Keep checks on this computer</label> <button id="clear-desk" class="plain" type="button">Clear</button></p>
@@ -87,6 +90,7 @@
           <option value="waiting">Unsigned</option>
           <option value="decided">Signed</option>
         </select>
+        <button id="export-report" type="button">Save report</button>
         <button id="export-csv" type="button">Export CSV</button>
       </div>
       <div id="desk-list"></div>

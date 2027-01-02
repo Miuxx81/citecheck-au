@@ -17,7 +17,7 @@ h1, h2, h3, .law, .mark { font-family: var(--serif); font-weight: 600; line-heig
 h1 { font-size: clamp(1.625rem, 1.1rem + 1.9vw, 2.375rem); letter-spacing: -0.012em; text-wrap: balance; }
 h3 { font-size: 1rem; }
 .law { font-size: 1.125rem; font-weight: 400; line-height: 1.5; color: var(--ink); }
-.lead { font-size: 1.0625rem; margin-top: 0.4rem; max-width: 48rem; }
+.lead { font: 400 1.25rem/1.4 var(--serif); color: var(--navy); margin: 0.35rem 0 0.6rem; max-width: 48rem; }
 .scope { display: grid; gap: 0.15rem; margin-bottom: 0.35rem; }
 .scope div { display: grid; grid-template-columns: 5rem minmax(0, 1fr); }
 .scope dt { font-weight: 600; color: var(--navy); }
@@ -71,19 +71,20 @@ button:disabled { opacity: 0.5; }
 #list-fields > .hint { margin-top: 0.5rem; }
 #word { margin-top: 0.9rem; }
 .plain, .plain:hover { border: 0; background: none; padding: 0.1rem 0; font-weight: 400; }
-/* The example is a note beside the form, not a sheet, so that nobody takes it for a result. */
-#example { display: grid; gap: 0.5rem; border: 1px dashed #B9AE97; border-radius: 4px; padding: 1.1rem 1.25rem; color: var(--quiet); }
-#example h2 { font-size: 1.0625rem; }
-#example .law { font-size: 1rem; color: var(--quiet); }
-#example .capsule { margin-left: auto; font-weight: 500; }
-#example blockquote { border-width: 2px; }
+/* The sample is a note beside the form, not a sheet, so that nobody takes it for their own result. */
+#example { display: grid; gap: 0.75rem; justify-items: start; border: 1px dashed #B9AE97; border-radius: 4px; padding: 1.1rem 1.25rem; }
+#example h2 { font-size: 1.125rem; }
+#example ol { display: grid; gap: 0.75rem; }
+#example li { display: grid; gap: 0.1rem; border-left: 3px solid var(--finding); padding-left: 0.8rem; font-size: 0.875rem; }
+#example .law { font-size: 1rem; }
+#example .found { color: var(--finding); font-weight: 600; }
 #storage { margin-top: 1.25rem; padding: 0.6rem 0.9rem; border-left: 3px solid var(--gold); background: #F4EEE1; font-size: 0.875rem; }
 #storage .plain { margin-left: auto; }
 .capsule { color: var(--finding); border: 1px solid; border-radius: 99px; padding: 0.1rem 0.7rem; font-weight: 600; font-size: 0.8125rem; white-space: nowrap; }
 blockquote { border-left: 3px solid var(--gold); padding-left: 1rem; }
 
 /* A result: the matter on the left, notes in the margin */
-#result { outline: 0; scroll-margin-top: 1rem; margin-top: 1.5rem; display: grid; gap: 1.5rem; }
+#result { outline: 0; overflow-anchor: none; scroll-margin-top: 1rem; margin-top: 1.5rem; display: grid; gap: 1.5rem; }
 .finding { display: grid; grid-template-columns: minmax(0, 1fr) 16rem; gap: 1rem 2rem; padding: 1.5rem 1.75rem; }
 .finding > * { grid-column: 1 / -1; }
 .number { font-family: var(--serif); color: var(--quiet); font-variant-numeric: tabular-nums; }
@@ -136,8 +137,32 @@ mark.lit { background: #EFDFB8; }
 .choices { display: grid; gap: 0.2rem; justify-items: start; }
 .choices .plain { text-align: left; font-size: 1rem; }
 
-/* A long list is laid out as it comes into view. */
-#result > .finding:nth-child(n + 8), .entry:nth-child(n + 8) { content-visibility: auto; contain-intrinsic-size: auto 30rem; }
+/* A whole text: groups by what to do, a line for each citation, the evidence under it */
+.group > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.9rem; padding: 0.35rem 0; cursor: pointer; }
+.group h2 { font-size: 1.25rem; }
+.group .count { font-family: Inter, Helvetica, Arial, sans-serif; font-weight: 600; font-size: 1rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.rows-in { background: var(--paper); border: 1px solid var(--rule); border-radius: 4px; }
+.row + .row { border-top: 1px solid var(--rule); }
+.row { content-visibility: auto; contain-intrinsic-size: auto 5.5rem; }
+.row > details > summary { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; gap: 0 0.75rem; align-items: start; padding: 0.85rem 1.1rem; cursor: pointer; list-style: none; border-left: 3px solid var(--finding); }
+.row > details > summary::-webkit-details-marker { display: none; }
+.row > details > summary:hover { background: #F7F1E5; }
+.row > details[open] > summary { background: #F7F1E5; }
+.what { display: grid; gap: 0.1rem; overflow-wrap: anywhere; }
+.what .law { font-size: 1.0625rem; line-height: 1.4; }
+.what .cited { font-size: 0.875rem; }
+.what .why { color: var(--finding); font-size: 0.875rem; font-weight: 600; }
+.row > details > summary .capsule::after { content: " +"; font-weight: 400; }
+.row > details[open] > summary .capsule::after { content: " –"; }
+.more > :is(.finding, .entry) { border: 0; border-radius: 0; box-shadow: none; background: none; padding: 1.1rem 1.1rem 1.4rem calc(4.85rem + 3px); }
+.more > :is(.finding, .entry) > header { display: none; }
+/* The line above has said it. */
+.more > .finding > .because { display: none; }
+.group > summary::after { content: "Show"; margin-left: auto; color: var(--navy); font-size: 0.875rem; text-decoration: underline 1px; text-underline-offset: 0.2em; }
+.group[open] > summary::after { content: "Hide"; }
+.group > summary { list-style: none; }
+.group > summary::-webkit-details-marker { display: none; }
+.scope-note { border-top: 1px solid var(--rule); padding-top: 0.75rem; max-width: 48rem; }
 
 /* A list of footnotes: the count, then an entry for each source */
 .summary { display: grid; gap: 0.8rem; }
@@ -151,7 +176,8 @@ mark.lit { background: #EFDFB8; }
 .findings .chip[aria-pressed="true"], .findings .chip[aria-pressed="true"]:hover { background: var(--finding); border-color: var(--finding); }
 .chip:disabled { opacity: 0.45; cursor: default; }
 .table summary { cursor: pointer; color: var(--navy); }
-.table[open] { flex-basis: 100%; }
+.table[open] { flex-basis: 100%; display: grid; gap: 0.6rem; }
+.table .chips { margin: 0.5rem 0; }
 .another { border: 1px dashed var(--finding); border-radius: 4px; padding: 0.8rem 1rem; }
 .entry .claim { font-family: var(--serif); font-size: 1rem; }
 table { border-collapse: collapse; }
@@ -220,7 +246,7 @@ table { border-collapse: collapse; }
   .primary { padding-inline: 1.5rem; }
   .desk, .finding, .rows > div, .assistant-panels { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .rows > div { gap: 0.2rem; }
-  .summary { overflow-x: auto; }
+  .table { overflow-x: auto; max-width: 100%; }
   .summary :is(th, td) { padding-right: 0.5rem; font-size: 0.8125rem; }
   .summary :is(th, td):not(:first-child) { width: auto; }
   .entry { padding-left: 0; }
@@ -233,6 +259,9 @@ table { border-collapse: collapse; }
   .decide .note { grid-column: 1 / -1; grid-row: 2; }
   .open { grid-template-columns: 2.25rem minmax(0, 1fr); }
   .open :is(.capsule, .state, .hint) { grid-column: 2; justify-self: start; }
+  .row > details > summary { grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.5rem; padding: 0.8rem 0.9rem; }
+  .row .what { grid-column: 1 / -1; grid-row: 2; }
+  .more > :is(.finding, .entry) { padding: 0.9rem; }
   .line { margin-left: calc((max(var(--depth), 1) - 1) * 1rem); }
   figure .law { font-size: 1.125rem; }
 }

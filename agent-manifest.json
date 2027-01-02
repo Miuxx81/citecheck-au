@@ -76,6 +76,7 @@
     "bridge": "./bridge/action-bridge.html",
     "agentTools": [
       "check_citation",
+      "check_text",
       "read_provision",
       "list_checks",
       "add_check",

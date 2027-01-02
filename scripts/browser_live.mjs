@@ -2,7 +2,7 @@
 // stood in for. Needs the internet, Chrome and playwright-core.
 //   node scripts/browser_live.mjs [address] [folder for pictures]
 import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 const [address = "", folder = "pictures"] = process.argv.slice(2);
@@ -58,9 +58,16 @@ async function open(width, height) {
   page.on("console", (message) => message.type() === "error" && page.problems.push(message.text()));
   page.on("response", (reply) => { if (/legislation\.gov\.au/.test(reply.url())) page.register.push(reply.status()); });
   await page.goto(address || "http://127.0.0.1:8092/", { waitUntil: "load" });
-  await page.waitForSelector("#samples button");
+  await page.waitForSelector("#samples button", { state: "attached" });
   return page;
 }
+
+/** The rows of a whole text, as read from the page. */
+const rows = (page) => page.locator("#result .row").evaluateAll((all) => all.map((one) => ({
+  group: one.closest(".group").dataset.group, place: one.querySelector(".number").textContent, code: one.dataset.verdict, kind: one.dataset.kind, content: one.dataset.content, finding: one.querySelector(".capsule").textContent,
+  claim: one.querySelector(".what .law")?.textContent || "", cite: one.querySelector(".cited").textContent.replace(/ \d+ form corrections?$/, ""), why: one.querySelector(".why").textContent, hidden: one.hidden,
+})));
+const inOrder = (all) => [...all].sort((a, b) => Number(a.place.replace(/\D/g, "")) - Number(b.place.replace(/\D/g, "")));
 
 async function finish(page) {
   await page.waitForFunction(() => !document.querySelector("#check-button").disabled, null, { timeout: 120000 });
@@ -69,6 +76,22 @@ async function finish(page) {
 
 for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]]) {
   const page = await open(width, height);
+  // The sample essay, as a visitor with nothing to hand sees it: one press from the first screen.
+  const began = Date.now();
+  await page.locator("[data-sample-essay]").first().click();
+  await page.waitForSelector(".row");
+  const first = Date.now() - began;
+  await finish(page);
+  const essay = await rows(page);
+  for (const one of essay) console.log(`  ${one.group} | ${one.place} | ${one.finding} | ${one.why}`);
+  say(essay.map(({ group, place }) => `${group} ${place}`).join(", ") === "fix 1, fix 3, fix 4, fix 5, confirm 2, form 7, form 8, form 9, rest 6", `${name}: sample essay, nine citations in groups by what to do. First result after ${(first / 1000).toFixed(1)} s, all after ${((Date.now() - began) / 1000).toFixed(1)} s`);
+  const top = await page.evaluate(() => ({ bar: document.querySelector(".summary").getBoundingClientRect().top, row: document.querySelector(".row").getBoundingClientRect().top, high: innerHeight, open: document.querySelectorAll(".row > details[open]").length, rest: document.querySelector('.group[data-group="rest"]').open }));
+  say(top.bar >= -2 && top.row < top.high * 0.75 && top.open === 1 && !top.rest, `${name}: the counts and the first problem are on the screen, its evidence open, what needs nothing closed (${JSON.stringify(top)})`);
+  await page.screenshot({ path: `${folder}/${name}-sample.jpg`, type: "jpeg", quality: 80 });
+  const [saved] = await Promise.all([page.waitForEvent("download"), page.click(".summary >> text=Save report")]);
+  const report = readFileSync(await saved.path(), "utf8");
+  say((report.match(/<article>/g) || []).length === 9 && /as soon as practicable/.test(report) && /\(Cth\) sch 2 s 18\(1\)/.test(report) && !/<script/.test(report), `${name}: the report holds all nine, with the provisions`);
+  await page.check('[name="mode"][value="one"]');
   for (const [i, want] of WANT.entries()) {
     const button = page.locator("#samples button").nth(i);
     const label = await button.innerText();
@@ -105,22 +128,19 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]
   await page.fill("#list", `${MISLEADING} | ${ACL} s 18(1).\n${MISLEADING} | Competition and Consumer Act 2010 (Cth) s 18.\nPrivacy Protection Act 1997 (Cth) s 12.`);
   await page.click("#check-button");
   await finish(page);
-  const three = await page.locator("#result .finding").evaluateAll((all) => all.map((one) => ({
-    number: one.querySelector(".number").textContent, finding: one.querySelector(".stamp").textContent, citation: one.querySelector(".footnote .law").textContent.replace("Copy", "").trim(), provision: one.querySelector("figure:not(.closer) blockquote")?.textContent.slice(0, 90) || "",
-    closer: one.querySelector(".closer strong")?.textContent || "", links: [...one.querySelectorAll(".provenance a")].map((link) => link.href),
-  })));
-  for (const one of three) console.log(JSON.stringify(one));
+  const three = inOrder(await rows(page));
   say(three.map((one) => one.finding).join("; ") === "Directly supported; No basis found; No basis found", `${name}: three footnotes → ${three.map((one) => one.finding).join("; ")}`);
-  say(three.slice(0, 2).every((one) => one.provision && one.links.length === 2 && one.links.every((link) => /legislation\.gov\.au/.test(link))) && three.every((one) => one.citation), `${name}: text, links to the Register and AGLC4 form shown`);
+  const evidence = await page.locator('.row > details[open] .finding').first().evaluate((one) => ({ text: one.querySelector("figure:not(.closer) blockquote")?.textContent.length || 0, closer: one.querySelector(".closer strong")?.textContent || "", links: [...one.querySelectorAll(".provenance a")].map((link) => link.href) }));
+  say(evidence.text > 0 && /sch 2 s 18\(1\)/.test(evidence.closer) && evidence.links.length === 2 && evidence.links.every((link) => /legislation\.gov\.au/.test(link)), `${name}: the first problem shows the provision, the closer one and links to the Register`);
   await page.locator("#result").screenshot({ path: `${folder}/${name}-three.jpg`, type: "jpeg", quality: 80 });
   // A list of every main kind of source, with "ibid" and "(n 5)". Only the Commonwealth Act is opened.
   await page.fill("#list", ["1 Mabo vs Queensland (No 2) (1992) 175 CLR 1, p 42.", "2 Ibid 45.", "3 Privacy Act 1988 (Cth) section 6(1).", "4 Ibid s 13G.", "5 Jane Citizen, \"Costs\" (2014) 35(2) MULR 123, 125.", "6 Retail Leases Act 2003 (Vic) s 52.", "7 Citizen, above n 5, 130.", "8 Citizen (n 40) 131.", "9 Notes from the seminar."].join("\n"));
   await page.click("#check-button");
   await finish(page);
-  const entries = await page.locator("#result .entry").evaluateAll((all) => all.map((one) => `${one.querySelector(".number").textContent} ${one.dataset.kind} ${one.dataset.content}: ${one.querySelector(".law").textContent.replace(" Copy", "")}`));
-  for (const one of entries) console.log(`  ${one}`);
-  say(entries.map((one) => one.split(":")[0]).join("; ") === "1 reported format; 2 ibid format; 3 act checked; 4 ibid checked; 5 journal format; 6 stateAct format; 7 again format; 8 again format; 9 unclassified cannot", `${name}: nine footnotes sorted by kind, and content checked for the Commonwealth Act only`);
-  say(entries[0].endsWith("Mabo v Queensland (No 2) (1992) 175 CLR 1, 42.") && entries[6].endsWith("Citizen (n 5) 130.") && entries[4].includes("Melbourne University Law Review"), `${name}: AGLC4 forms corrected`);
+  const entries = inOrder(await rows(page));
+  for (const one of entries) console.log(`  ${one.place} ${one.kind} ${one.content}: ${one.cite}`);
+  say(entries.map((one) => `${one.place} ${one.kind} ${one.content}`).join("; ") === "1 reported format; 2 ibid format; 3 act checked; 4 ibid checked; 5 journal format; 6 stateAct format; 7 again format; 8 again format; 9 unclassified cannot", `${name}: nine footnotes sorted by kind, and content checked for the Commonwealth Act only`);
+  say(entries[0].cite.endsWith("Mabo v Queensland (No 2) (1992) 175 CLR 1, 42") && entries[6].cite.endsWith("Citizen (n 5) 130") && entries[4].cite.includes("Melbourne University Law Review"), `${name}: AGLC4 forms corrected`);
   const total = await page.locator(".summary tfoot tr").evaluate((row) => [...row.cells].slice(1).map((cell) => cell.textContent).join(" "));
   say(total === "2 6 1 5", `${name}: count by kind and status: ${total}`);
   await page.locator("#result").screenshot({ path: `${folder}/${name}-footnotes.jpg`, type: "jpeg", quality: 80 });
@@ -128,26 +148,28 @@ for (const [name, width, height] of [["desktop", 1280, 900], ["phone", 390, 844]
   await page.fill("#list", ESSAY);
   await page.click("#check-button");
   await finish(page);
-  const found = await page.locator("#result article").evaluateAll((all) => all.map((one) => [one.dataset.verdict || one.dataset.finding, (one.querySelector(".footnote .law") || one.querySelectorAll(".law")[0]).textContent.replace("Copy", "").replace(/^¶\d+/, "").trim(), (one.querySelector(".proposition, .claim")?.textContent || "").replace(/¶\d+$/, "")]));
-  for (const one of found) console.log(`  ${one.join(" | ")}`);
-  say(found.map(([code]) => code).join(" ") === "no_basis direct unverifiable no_basis no_basis", `${name}: five citations found in the essay, each with its own finding`);
-  say(found[0][1] === "Privacy Act 1988 (Cth) s 26WK(2)." && found[0][2] === "An entity must notify the Commissioner of an eligible data breach within 72 hours", `${name}: the proposition is kept apart from the Act's name`);
+  const found = (await rows(page)).sort((a, b) => a.place.localeCompare(b.place));
+  for (const one of found) console.log(`  ${one.place} | ${one.code} | ${one.cite} | ${one.claim}`);
+  say(found.length === 5 && ["direct", "unverifiable"].every((code) => found.filter((one) => one.code === code).length === 1) && found.filter((one) => one.code === "no_basis").length === 3, `${name}: five citations found in the essay, each with its own finding`);
+  const breach = found.find(({ cite }) => cite === "Privacy Act 1988 (Cth) s 26WK(2)");
+  say(breach?.claim === "An entity must notify the Commissioner of an eligible data breach within 72 hours", `${name}: the proposition is kept apart from the Act's name`);
+  await page.locator(".row", { hasText: "Privacy Act 1998" }).locator("summary").first().click();
   const other = await page.locator(".another").first().innerText();
   say(/Privacy Act 1988 \(Cth\) s 26WK\(2\)/.test(other) && /Directly supported|Inferred/i.test(other), `${name}: Privacy Act 1998 → ${other.replace(/\s+/g, " ")}`);
   const bar = await page.locator(".findings .chip").allInnerTexts();
   await page.click('.chip[data-filter="no_basis"]');
-  const bad = await page.locator("#result article:visible").count();
+  const bad = await page.locator("#result .row:visible").count();
   await page.click('.chip[data-filter="year"]');
-  const justOne = await page.locator("#result article:visible").count();
+  const justOne = await page.locator("#result .row:visible").count();
   await page.click("text=Show all");
-  say(bad === 3 && justOne === 1 && await page.locator("#result article:visible").count() === 5, `${name}: ${bar.map((text) => text.replace(/\s+/g, " ")).join(", ")}. Pressing them leaves ${bad}, then ${justOne}`);
+  say(bad === 3 && justOne === 1 && await page.locator("#result .row:visible").count() === 5, `${name}: ${bar.map((text) => text.replace(/\s+/g, " ")).join(", ")}. Pressing them leaves ${bad}, then ${justOne}`);
   await page.locator("#result").screenshot({ path: `${folder}/${name}-essay.jpg`, type: "jpeg", quality: 80 });
   await page.fill("#list", ANSWER);
   await page.click("#check-button");
   await finish(page);
-  const answer = await page.locator("#result article").evaluateAll((all) => all.map((one) => `${one.querySelector(".number, .place")?.textContent || ""} ${(one.querySelector(".footnote .law") || one.querySelectorAll(".law")[0]).textContent.replace("Copy", "").trim()} [${one.dataset.verdict || one.dataset.finding}]`));
-  for (const one of answer) console.log(`  ${one}`);
-  say(answer.length === 4 && /s 26WK\(2\)/.test(answer[1]) && /s 6\(1\)/.test(answer[2]) && /sch 2 s 18\(1\).*direct/.test(answer[3]), `${name}: an AI answer with a list under an Act and a table`);
+  const answer = (await rows(page)).sort((a, b) => a.place.localeCompare(b.place));
+  for (const one of answer) console.log(`  ${one.place} ${one.cite} [${one.code}]`);
+  say(answer.length === 4 && answer.some(({ cite }) => /s 26WK\(2\)/.test(cite)) && answer.some(({ cite }) => /s 6\(1\)/.test(cite)) && answer.find(({ place }) => place === "Row 1")?.code === "direct", `${name}: an AI answer with a list under an Act and a table`);
   await page.locator("#result").screenshot({ path: `${folder}/${name}-answer.jpg`, type: "jpeg", quality: 80 });
   // A misspelt name is offered while typing. One that can be only one Act is read as that Act, and the page says so.
   await page.check('[name="mode"][value="one"]');

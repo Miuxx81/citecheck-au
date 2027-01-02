@@ -1,6 +1,11 @@
 # CiteCheck AU
 
-Two checks, kept apart:
+**AI writes the draft. The register decides what stands.**
+
+Paste a whole essay. CiteCheck AU finds each citation in it, checks it, and puts the ones that need
+work first. Open https://miuxx81.github.io/citecheck-au/ and press "See it on a sample essay".
+
+There are two checks, kept apart:
 
 - **Form**, for every kind of source in AGLC4: cases, legislation, journals, books, reports,
   theses, news, web pages, treaties, UN documents, foreign law and repeat references. Each change
@@ -9,8 +14,6 @@ Two checks, kept apart:
   [Federal Register of Legislation](https://www.legislation.gov.au): whether the provision exists,
   and whether its words support the proposition cited for it. Whether a case, a State or foreign
   law or a secondary source exists, and what it says, is not checked.
-
-Live at https://miuxx81.github.io/citecheck-au/
 
 It is a static site. Everything runs in the visitor's browser, with no server, database or key.
 Three optional AI agents give a second reading on the visitor's own key. It is an
@@ -101,15 +104,20 @@ propositions, the provision text and the laws looked up in the browser until the
 
 ## Calls from other sites
 
-CiteCheck AU calls no other site. Other agent sites can call it: their visitor's browser loads its
-network and its bridge, which shares two reads, `check_citation` and `read_provision`.
-`essay-helper/` is a small second site that does this. It holds no law and asks CiteCheck AU.
+CiteCheck AU calls no other site. Other agent sites can call it from the visitor's browser. They read
+`agent-manifest.json`, open the bridge it names, and choose from three reads: `check_text` takes a
+whole draft and returns a finding for each citation, `check_citation` checks one, and
+`read_provision` returns the official text. None needs a key, and none changes anything here.
 
-`scripts/partner_live.mjs` runs it from `localhost` against the published CiteCheck AU, so the two
-are different origins. The consent card, the network, the bridge, the check and the Register are
-real. The model is a script, so the run needs no key. On the published address both sites share
-one origin, so the browser shows no consent card there. There is no MCP server: a static site
-cannot offer one.
+`essay-helper/` is a second site that does this. It holds no law and no checking code. Press "Check
+the citations with CiteCheck AU", and a card names the site, its network and what it will receive.
+Nothing is fetched before "Allow". The page then lists each step with its time, and the request and
+reply as sent. Its AI agent can also ask CiteCheck AU's agents, with the visitor's own key.
+
+`scripts/export_helper.mjs` writes Essay Helper as a site of its own, for any static host.
+`scripts/partner_live.mjs` serves that copy from `localhost` and calls the published CiteCheck AU, so
+the two are different origins. On the published address both share one origin. There is no MCP
+server: a static site cannot offer one.
 
 ## Run it
 
@@ -132,7 +140,9 @@ node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 | `js/classify.js`, `js/citation.js` | What kind of source a citation is, and its parts |
 | `js/aglc.js`, `js/forms.js`, `data/aglc.js` | AGLC4 form: the rules, and the tables of report series, courts, journals, newspapers and treaty series |
 | `js/extract.js` | Citations in running text, and the proposition each one stands for |
-| `js/footnotes.js`, `js/docx.js`, `js/list.js` | Essays, footnotes, tables and AI answers: "ibid" and "(n 5)" followed to their source, text read from a Word file, and the bar that counts and filters results |
+| `js/footnotes.js`, `js/docx.js` | Essays, footnotes, tables and AI answers: "ibid" and "(n 5)" followed to their source, and text read from a Word file |
+| `js/triage.js`, `js/list.js`, `js/report.js` | One way through for every text: each citation checked and put in a group by what to do about it, the bar that counts and filters, and the report to save |
+| `js/sample.js` | The sample essay, with nine footnotes |
 | `js/search.js`, `js/suggest.js` | Fuzzy search for an Act by a misspelt, shortened or partial name. A name is matched only when it can be one Act and no other. The rest are suggestions |
 | `js/frl.js`, `js/epub.js`, `js/statute.js` | The Register's API, its EPUB files, and sections with positions |
 | `js/related.js` | Whether a provision is about the same thing as a general proposition |
@@ -140,7 +150,7 @@ node scripts/speed_live.mjs now=http://localhost:8080/   # time checks in Chrome
 | `js/desk.js` | Findings, model readings and people's decisions, kept apart |
 | `js/agent-tools.js`, `site-actions.js`, `bridge/` | What agents may do, here and from other sites |
 | `citecheck_au.hocon`, `agent-manifest.json` | The agent network. `citecheck_au.network.json`, `agent-mcp.json`, `.well-known/` and two files in `bridge/` are generated from them |
-| `essay-helper/` | A second agent site that calls this one |
+| `essay-helper/`, `scripts/export_helper.mjs` | A second agent site that calls this one, and the script that writes it out on its own |
 | `runtime/` | The contest's browser runtime, unchanged |
 | `data/titles.js` | Names of Acts in force, and names that Acts used to have, with their identifiers, from the Register. Its own search for a name takes from one second to half a minute |
 | `tests/evaluation/` | The labelled claims, and the test that breaks real sentences |

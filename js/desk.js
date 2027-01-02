@@ -45,6 +45,24 @@ export class Desk {
     return added;
   }
 
+  /** Places for reports that are still to come, so that each keeps the order of its text. */
+  reserve(count) {
+    this.last = Math.max(this.last, ...this.items.map((item) => Number(item.id.slice(1)) || 0));
+    return Array.from({ length: count }, () => `C${this.last += 1}`);
+  }
+
+  /** Put one report in its place. settle() saves them all. */
+  put(id, report) {
+    const item = { id, report, readings: [], decision: null };
+    this.items.push(item);
+    return item;
+  }
+
+  settle() {
+    this.items.sort((a, b) => Number(b.id.slice(1)) - Number(a.id.slice(1)));
+    this.changed();
+  }
+
   /** Remove one check, or all of them. */
   remove(id) {
     this.items = id ? this.items.filter((item) => item.id !== id) : [];
