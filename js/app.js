@@ -111,7 +111,7 @@ export class App {
 
   static setMode() {
     $("#one-fields").hidden = App.isList();
-    $("#list-fields").hidden = !App.isList();
+    $("#list-fields").hidden = $("#word").hidden = !App.isList();
   }
 
   /** Keep the italics of pasted text, so that missing ones can be found. */

@@ -51,8 +51,7 @@
           <div id="list-fields" hidden>
             <label for="list">Footnotes, one per line</label>
             <textarea id="list" name="footnotes" class="law" rows="9" maxlength="90000" autocomplete="off" spellcheck="false" placeholder="1 Mabo v Queensland (No 2) (1992) 175 CLR 1, 42.&#10;2 Ibid 45.&#10;3 Privacy Act 1988 (Cth) s 6(1)." aria-describedby="list-hint"></textarea>
-            <p id="list-hint" class="hint">“Ibid” and “(n 5)” are followed to their source. To check support for Commonwealth legislation, write: proposition | citation</p>
-            <p class="line-up"><label class="file">Open a Word file <input id="word-file" type="file" accept=".docx"></label> <span class="hint">Reads its footnotes in this browser. The file is not sent anywhere.</span></p>
+            <p id="list-hint" class="hint">“Ibid” and “(n 5)” are followed to their source. To check support, write: proposition | citation</p>
           </div>
           <div class="line-up foot">
             <div>
@@ -62,6 +61,7 @@
             <button id="check-button" class="primary" type="submit">Check</button>
           </div>
           <p id="check-status" role="status"></p>
+          <p id="word" class="line-up" hidden><label class="file">Open a Word file <input id="word-file" type="file" accept=".docx"></label> <span class="hint">Reads its footnotes in this browser. The file is not sent anywhere.</span></p>
           <p class="line-up hint">Try an example: <span id="samples" class="line-up"></span></p>
         </form>
         <!-- A real result, kept in the page so that it shows at once. tests/wording.test.mjs checks it against the checker. -->
