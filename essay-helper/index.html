@@ -3,39 +3,55 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; frame-src 'self' https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-  <title>Essay Helper – demonstration</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: http://localhost:*; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; frame-src 'self' https: http://localhost:*; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Essay Helper, a demonstration</title>
+  <meta name="description" content="A second agent site. It holds no law, and asks CiteCheck AU to check the citations in a draft.">
   <meta name="robots" content="noindex">
-  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="data:,">
   <link rel="agent-manifest" href="agent-manifest.json">
-  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="helper.css">
   <script type="module" src="site.js"></script>
 </head>
 <body>
   <header>
-    <a class="mark" href="./" translate="no">Essay Helper</a>
-    <nav aria-label="Main"><a href="../">CiteCheck AU</a></nav>
+    <p class="name">Essay Helper</p>
+    <p class="tag">A demonstration site. It holds no law. To check a citation, it has to ask another site.</p>
   </header>
   <main>
-    <section id="assistant">
-      <h1>Ask CiteCheck AU from another agent site</h1>
-      <p class="lead">A demonstration. This site holds no law and cannot check a citation itself. Its agent asks CiteCheck AU’s agents and repeats their finding. Opened on another address, it asks you before each contact. Uses your own AI key.</p>
-      <form id="draft-form" class="sheet">
-        <label for="draft">Draft</label>
-        <textarea id="draft" class="law" rows="3">An entity must notify the Commissioner of an eligible data breach within 72 hours. Footnote: Privacy Act 1988 (Cth) s 26WK(2).</textarea>
-        <p class="foot"><button type="submit">Put in chat</button></p>
-      </form>
-      <p id="assistant-status" class="hint" role="status">Connecting…</p>
-      <div id="agent-app" class="sheet">
+    <form id="draft-form">
+      <label for="draft">Your draft</label>
+      <textarea id="draft" rows="9" maxlength="20000" spellcheck="false">A person must not, in trade or commerce, engage in conduct that is misleading or deceptive (Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)). An entity must notify the Commissioner of an eligible data breach within 72 hours: Privacy Act 1988 (Cth) s 26WK(2). Trade among the States “shall be absolutely free” (Constitution s 92). Artificial intelligence must be safe before it is sold (Artificial Intelligence (Safety) Act 2024 (Cth) s 5).</textarea>
+      <p class="row"><button id="ask" type="submit">Check the citations with CiteCheck AU</button> <span id="status" role="status"></span></p>
+      <p class="small">No account or key. Nothing is sent until you allow it.</p>
+    </form>
+    <section id="answer" aria-labelledby="answer-title" tabindex="-1" hidden>
+      <h2 id="answer-title"></h2>
+      <p class="small">Each finding is CiteCheck AU’s own. This site adds nothing to it.</p>
+      <ol id="findings"></ol>
+    </section>
+    <section id="log-section" aria-labelledby="log-title" hidden>
+      <h2 id="log-title">What passed between the two sites</h2>
+      <p id="same" class="small" hidden></p>
+      <ol id="log"></ol>
+      <details><summary>The request and the reply, as sent</summary><pre id="raw" tabindex="0"></pre></details>
+    </section>
+    <details id="chat">
+      <summary>Ask through an AI agent instead, with your own key</summary>
+      <p class="small">This site’s agent asks CiteCheck AU’s agents, and repeats their finding. Your key goes only to the AI provider.</p>
+      <p><button id="to-chat" type="button">Put the draft in the chat</button> <span id="assistant-status" class="small" role="status"></span></p>
+      <div id="agent-app">
         <div data-ns-slot="header"></div>
-        <div class="assistant-panels">
-          <div data-ns-slot="chat"></div>
-          <div data-ns-slot="agents"></div>
-        </div>
+        <div data-ns-slot="chat"></div>
+        <div data-ns-slot="agents"></div>
         <div data-ns-slot="settings"></div>
       </div>
-    </section>
+    </details>
   </main>
-  <footer><p>Not legal advice.</p></footer>
+  <footer><p>Not legal advice. <a id="code" href="https://github.com/Miuxx81/citecheck-au/tree/main/essay-helper">Code</a></p></footer>
+  <dialog id="consent" aria-labelledby="consent-title">
+    <h2 id="consent-title">Send this draft to CiteCheck AU?</h2>
+    <dl><dt>Site</dt><dd id="consent-origin"></dd><dt>Agent network</dt><dd id="consent-network"></dd><dt>It receives</dt><dd id="consent-what"></dd><dt>For</dt><dd>Checking each citation in it against the Federal Register of Legislation. CiteCheck AU runs in this browser and sends the Register only the names of the laws.</dd></dl>
+    <form method="dialog" class="row"><button value="allow">Allow</button> <button value="decline" class="plain">Decline</button></form>
+  </dialog>
 </body>
 </html>
