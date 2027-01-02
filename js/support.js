@@ -7,7 +7,7 @@ import { namesake, trail, units, wordFor } from "./statute.js";
 
 export const VERDICTS = {
   direct: { code: "direct", label: "Directly supported", meaning: "The proposition follows the wording of the provision." },
-  inferred: { code: "inferred", label: "Inferred", meaning: "The citation exists. The proposition is in your own words: check that it means the same as the provision." },
+  inferred: { code: "inferred", label: "Inferred", meaning: "The citation exists. The proposition is general or in your own words: check that it means the same as the provision." },
   no_basis: { code: "no_basis", label: "No basis found", meaning: "The law or pinpoint does not exist, or the provision does not say this." },
   unverifiable: { code: "unverifiable", label: "Cannot verify", meaning: "The source could not be read. No finding is made." },
 };
@@ -138,13 +138,13 @@ const clip = (text, most = 110) => (text.length > most ? `${text.slice(0, most -
 const listed = (words, most) => words.slice(0, most).map((word) => `“${clip(word)}”`).join(", ");
 
 /** Every rule of the Act with its words, made once. rare() weighs a word by how seldom the Act uses it. */
-const GUIDE = /^(?:Guide to|(?:Simplified )?outline of|Overview of|What this (?:Part|Division|Chapter) is about)/i;
+const GUIDE = /^(?:(?:A )?guide to|List of|Table of|(?:Simplified )?outline of|Overview of|What this (?:Part|Division|Chapter) is about)/i;
 const INDEXES = new WeakMap();
 export function indexOf(act) {
   if (!INDEXES.has(act)) {
     const seen = new Map();
     // Notes, guides and outlines explain the law. They are no rule to cite.
-    const rules = act.provisions.filter(({ covering, heading }) => !covering && !GUIDE.test(heading)).flatMap(units).map((unit) => { const text = textOf(unit.lines.filter((line) => line.kind !== "note" && !/^Note(?: \d+)?:/.test(line.text))); return { ...unit, text, terms: contentTerms(text) }; });
+    const rules = act.provisions.filter(({ covering, heading, at }) => !covering && ![heading, ...Object.values(at).map((place) => place?.title)].some((title) => GUIDE.test(title || ""))).flatMap(units).map((unit) => { const text = textOf(unit.lines.filter((line) => line.kind !== "note" && !/^Note(?: \d+)?:/.test(line.text))); return { ...unit, text, terms: contentTerms(text) }; });
     for (const { terms } of rules) for (const term of terms.keys()) seen.set(term, (seen.get(term) || 0) + 1);
     INDEXES.set(act, { rules, rare: (term) => Math.log(1 + rules.length / (1 + (seen.get(term) || 0))) });
   }
@@ -249,7 +249,7 @@ export function assess(written, located, act) {
     better = findElsewhere(act, { claim, terms, quotes: [], share, skip: located.lines });
     const why = explain({ ...path, order: false, left: [] }, marks);
     const other = provisions.length === 1 && namesake(act, provisions[0]);
-    if (other && shared(own, `${trail(other).join(" ")} ${textOf(other.lines)}`) > shared(own, `${around.headings} ${around.text}`)) {
+    if (other && shared(own, other.heading) > shared(own, provisions[0].heading) && shared(own, `${trail(other).join(" ")} ${textOf(other.lines)}`) > shared(own, `${around.headings} ${around.text}`)) {
       const pin = `sch ${other.schedule} s ${other.number}`;
       better = [better.find((one) => one.pin.startsWith(pin)) || { strong: true, pin, heading: other.heading, exact: false, text: clip(other.lines.map((line) => `${line.label ? `${line.label} ` : ""}${line.text}`).join(" "), 420) }, ...better.filter((one) => !one.pin.startsWith(pin))].map((one, i) => (i ? one : { ...one, strong: true }));
     }

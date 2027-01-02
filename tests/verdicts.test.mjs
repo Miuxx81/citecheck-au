@@ -76,3 +76,25 @@ test("a multiple that the provision does not have is a missing figure", async ()
   }
   assert.notEqual((await check("Competition and Consumer Act 2010 (Cth) sch 2 s 236(1)", "The claimant may recover the amount of the loss or damage.")).verdict.code, "no_basis");
 });
+
+test("a right but general proposition is for a person to confirm. A provision on another matter has no basis", async () => {
+  const checker = setUp();
+  const of = async (citation, claim) => (await checker.check(citation, claim)).verdict;
+  for (const claim of ["Organisations must tell the regulator about serious breaches.", "The Act imposes notification obligations.", "A company must inform the privacy regulator promptly."]) {
+    const { code, basis, meaning } = await of("Privacy Act 1988 (Cth) s 26WK(2)", claim);
+    assert.deepEqual([code, basis], ["inferred", "few words in common"], claim);
+    assert.match(meaning, /^The citation exists\. .*read it and confirm\.$/);
+  }
+  for (const claim of ["Directors must lodge tax returns on time.", "A person must not engage in misleading conduct."]) assert.equal((await of("Privacy Act 1988 (Cth) s 26WK(2)", claim)).code, "no_basis", claim);
+});
+test("s 18 of the Act points to s 18 of the Australian Consumer Law", async () => {
+  const checker = setUp();
+  const law = "Competition and Consumer Act 2010 (Cth) s 18";
+  assert.deepEqual((await checker.check(law)).namesake, { pin: "sch 2 s 18", heading: "Misleading or deceptive conduct", schedule: "The Australian Consumer Law", here: "Meetings of Commission" });
+  for (const claim of ["Misleading conduct is prohibited.", "Businesses must not deceive consumers."]) {
+    const { verdict, elsewhere } = await checker.check(law, claim);
+    assert.equal(verdict.code, "no_basis", claim);
+    assert.match(elsewhere[0].pin, /^sch 2 s 18/, claim);
+  }
+  assert.equal((await checker.check("Competition and Consumer Act 2010 (Cth) sch 2 s 18(1)")).namesake, null);
+});
